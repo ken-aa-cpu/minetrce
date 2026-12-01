@@ -1,0 +1,11 @@
+{
+  "device": "cuda (Colab T4)",
+  "bf16": false,
+  "elapsed_s": "partial (>50m FP32)",
+  "total_steps": 5653,
+  "best_val_loss": 1.2416,
+  "best_epoch": 6,
+  "param_info": {
+    "total_params": 23512316
+  }
+}

@@ -142,7 +142,10 @@ def main() -> None:
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
-    print(f"[Init] Device={device}, bf16={use_bf16}")
+    use_fp16 = device.type == "cuda" and not use_bf16
+    amp_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if use_fp16 else torch.float32)
+    use_amp = use_bf16 or use_fp16
+    print(f"[Init] Device={device}, bf16={use_bf16}, fp16={use_fp16}")
 
     vocab = json.loads(args.vocab.read_text(encoding="utf-8"))
     npz = np.load(args.data)
@@ -187,6 +190,7 @@ def main() -> None:
         weight_decay=0.01,
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+    scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
 
     best_val = float("inf")
     history: List[Dict[str, float]] = []
@@ -199,12 +203,14 @@ def main() -> None:
         for batch in train_loader:
             batch_dev = {k: v.to(device) for k, v in batch.items()}
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 out = policy(batch_dev)
                 loss, _ = compute_losses(out, batch_dev, attack_weights, use_weights)
-            loss.backward()
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
             nn.utils.clip_grad_norm_(policy.parameters(), 1.0)
-            optimizer.step()
+            scaler.step(optimizer)
+            scaler.update()
             tr_loss += float(loss.item())
             tr_steps += 1
         scheduler.step()
@@ -217,7 +223,7 @@ def main() -> None:
         with torch.no_grad():
             for batch in val_loader:
                 batch_dev = {k: v.to(device) for k, v in batch.items()}
-                with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                     out = policy(batch_dev)
                     loss, _ = compute_losses(out, batch_dev, attack_weights, use_weights)
                 val_loss += float(loss.item())

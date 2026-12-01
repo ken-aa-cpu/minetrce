@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 .pytest_cache/
 *.egg-info/
+.venv_cuda/
 
 # Large model checkpoints, datasets, and bundles (hosted on Hugging Face Hub)
 checkpoints/*.pt

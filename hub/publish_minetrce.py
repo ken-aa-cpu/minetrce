@@ -25,6 +25,20 @@ def _run_hf(args: List[str], dry_run: bool = False) -> None:
 
 
 def _format_benchmark_table(eval_metrics: Dict[str, Any]) -> str:
+    if "nether_hazard" in eval_metrics:
+        nh = eval_metrics["nether_hazard"]
+        mf = eval_metrics["mob_farm_base"]
+        hw = eval_metrics["house_wall_2layer"]
+        mr = eval_metrics["novice_mine_retention"]
+        return f"""## Headless Minecraft 1.21.1 Veteran Benchmark Suite (`{eval_metrics.get("trials_per_task", 3)}` trials/task)
+
+| Task | Objective Metric | Primary Expert Routing |
+| :--- | :--- | :--- |
+| `nether_hazard` | `reached_rate`: **{nh["reached_rate"]}**, `alive_rate`: **{nh["alive_rate"]}** | `activity_survival` ({nh["avg_routing"]["activity_survival"]}) |
+| `mob_farm_base` | `avg_cobble_placed`: **{mf["avg_cobble_placed"]}** (max {mf["max_cobble_placed"]}) | `mechanics_farm` ({mf["avg_routing"]["mechanics_farm"]}) |
+| `house_wall_2layer` (frozen `building`) | `avg_planks_placed`: **{hw["avg_planks_placed"]}** (max {hw["max_planks_placed"]}) | `building` ({hw["avg_routing"]["building"]}) |
+| `novice_mine_retention` | `avg_ores_mined`: **{mr["avg_ores_mined"]}** | `activity_survival` ({mr["avg_routing"]["activity_survival"]}) |
+"""
     if "explore" in eval_metrics and "reached_rate" in eval_metrics["explore"]:
         ex = eval_metrics["explore"]
         ch = eval_metrics["chop_tree"]
@@ -132,6 +146,7 @@ tags:
 
 def stage_dataset_release(
     dataset_repo_name: str,
+    stage: str,
     version: str,
     sft_path: Path,
     ore_rules_path: Path,
@@ -141,7 +156,7 @@ def stage_dataset_release(
     stage_dir = STAGING_ROOT / dataset_repo_name
     knowledge_dir = stage_dir / "knowledge"
     vocab_dir = stage_dir / "vocab"
-    traj_dir = stage_dir / "trajectories" / f"novice_{version}"
+    traj_dir = stage_dir / "trajectories" / f"{stage}_{version}"
 
     knowledge_dir.mkdir(parents=True, exist_ok=True)
     vocab_dir.mkdir(parents=True, exist_ok=True)
@@ -150,13 +165,18 @@ def stage_dataset_release(
     shutil.copy2(sft_path, knowledge_dir / sft_path.name)
     shutil.copy2(ore_rules_path, knowledge_dir / ore_rules_path.name)
     shutil.copy2(vocab_path, vocab_dir / vocab_path.name)
-    shutil.copy2(trajectories_path, traj_dir / "novice_dataset.npz")
+    shutil.copy2(trajectories_path, traj_dir / f"{stage}_dataset.npz")
 
-    v1_exists = (MC_AI_ROOT / "data" / "trajectories" / "novice_dataset.npz").is_file()
-    if v1_exists and version != "v1":
-        v1_dir = stage_dir / "trajectories" / "novice_v1"
-        v1_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(MC_AI_ROOT / "data" / "trajectories" / "novice_dataset.npz", v1_dir / "novice_dataset.npz")
+    for extra_sub, extra_path in (
+        ("novice_v1", MC_AI_ROOT / "data" / "trajectories" / "novice_dataset.npz"),
+        ("novice_v2", MC_AI_ROOT / "data" / "trajectories" / "novice_v2_dataset.npz"),
+        ("novice_v3", MC_AI_ROOT / "data" / "trajectories" / "novice_v3_dataset.npz"),
+        ("veteran_v1", MC_AI_ROOT / "data" / "trajectories" / "veteran_v1_dataset.npz"),
+    ):
+        if extra_path.is_file() and extra_sub != f"{stage}_{version}":
+            d = stage_dir / "trajectories" / extra_sub
+            d.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(extra_path, d / extra_path.name)
 
     dataset_card = f"""---
 license: mit
@@ -179,6 +199,8 @@ Official training datasets for the **minetrce** Minecraft AI project.
 - `vocab/vocab_1_21_1.json`: Canonical integer token tables for Minecraft `1.21.1` blocks (1,062), items (1,335), entities (132), and biomes (66).
 - `trajectories/novice_v1/`: 40 headless Minecraft `1.21.1` survival trajectories (3,818 ticks).
 - `trajectories/novice_v2/`: 100 multi-angle headless Minecraft `1.21.1` survival trajectories with true 3D voxel/entity grounding (no target coordinate cheat on `chop_tree`, `mine_ore`, `combat`).
+- `trajectories/novice_v3/`: 60 trajectories with 6-neighbor Anti-Xray surface occlusion + 8-chunk surface radar (`32x32`).
+- `trajectories/veteran_v1/`: 36 Veteran trajectories (`nether_hazard`, `mob_farm_base`, `house_wall_2layer`) with Anti-Xray + 8-chunk surface radar.
 """
     (stage_dir / "README.md").write_text(dataset_card, encoding="utf-8")
     return stage_dir
@@ -198,17 +220,18 @@ def main() -> None:
     args = parser.parse_args()
 
     ver = args.version
+    is_novice_v1 = (args.stage == "novice" and ver == "v1")
     ckpt_path = args.ckpt or (
-        MC_AI_ROOT / "checkpoints" / ("mc_novice_v1.pt" if ver == "v1" else f"minetrce-{args.stage}-{ver}.pt")
+        MC_AI_ROOT / "checkpoints" / ("mc_novice_v1.pt" if is_novice_v1 else f"minetrce-{args.stage}-{ver}.pt")
     )
     train_metrics_path = args.train_metrics or (
-        MC_AI_ROOT / "checkpoints" / (f"{args.stage}_train_metrics.json" if ver == "v1" else f"{args.stage}_{ver}_train_metrics.json")
+        MC_AI_ROOT / "checkpoints" / ("novice_train_metrics.json" if is_novice_v1 else f"{args.stage}_{ver}_train_metrics.json")
     )
     eval_metrics_path = args.eval_metrics or (
-        MC_AI_ROOT / "checkpoints" / (f"{args.stage}_eval_metrics.json" if ver == "v1" else f"{args.stage}_{ver}_eval_metrics.json")
+        MC_AI_ROOT / "checkpoints" / ("novice_eval_metrics.json" if is_novice_v1 else f"{args.stage}_{ver}_eval_metrics.json")
     )
     trajectories_path = args.trajectories or (
-        MC_AI_ROOT / "data" / "trajectories" / ("novice_dataset.npz" if ver == "v1" else f"novice_{ver}_dataset.npz")
+        MC_AI_ROOT / "data" / "trajectories" / ("novice_dataset.npz" if is_novice_v1 else f"{args.stage}_{ver}_dataset.npz")
     )
 
     model_name = f"minetrce-{args.stage}-{ver}"
@@ -226,6 +249,7 @@ def main() -> None:
     )
     dataset_stage = stage_dataset_release(
         dataset_repo_name=dataset_name,
+        stage=args.stage,
         version=ver,
         sft_path=MC_AI_ROOT / "data" / "processed" / "mc_knowledge_sft.jsonl",
         ore_rules_path=MC_AI_ROOT / "data" / "processed" / "ore_rules_by_version.json",

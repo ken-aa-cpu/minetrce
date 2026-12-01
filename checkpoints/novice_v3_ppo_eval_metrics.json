@@ -1,0 +1,60 @@
+{
+  "benchmark": "minetrce-novice-suite-v1",
+  "checkpoint": "minetrce-novice-v3-ppo.pt",
+  "trials_per_task": 3,
+  "avg_latency_ms": 32.24,
+  "explore": {
+    "reached_rate": 0.0,
+    "avg_moved_xz": 9.07,
+    "avg_routing": {
+      "activity_survival": 0.966,
+      "building": 0.034,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    }
+  },
+  "chop_tree": {
+    "avg_logs_broken": 2.67,
+    "max_logs_broken": 4,
+    "avg_attack_ticks": 28.7,
+    "avg_routing": {
+      "activity_survival": 0.999,
+      "building": 0.001,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    }
+  },
+  "mine_ore": {
+    "avg_ores_mined": 0.0,
+    "max_ores_mined": 0,
+    "avg_attack_ticks": 88.0,
+    "avg_routing": {
+      "activity_survival": 0.997,
+      "building": 0.003,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    }
+  },
+  "combat": {
+    "zombie_killed_rate": 0.0,
+    "alive_rate": 0.0,
+    "avg_attack_ticks": 1.7,
+    "avg_routing": {
+      "activity_survival": 0.993,
+      "building": 0.007,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    }
+  },
+  "build_tofu_house": {
+    "avg_planks_placed": 2.33,
+    "max_planks_placed": 7,
+    "avg_use_ticks": 95.0,
+    "avg_routing": {
+      "activity_survival": 0.124,
+      "building": 0.876,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    }
+  }
+}

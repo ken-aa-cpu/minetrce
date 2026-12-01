@@ -1,0 +1,212 @@
+{
+  "elapsed_s": 688.34,
+  "best_mean_reward": 11.254,
+  "history": [
+    {
+      "round": 1,
+      "mean_reward": 7.163,
+      "ep_rewards": {
+        "explore": 8.397,
+        "chop_tree": 11.732,
+        "mine_ore": 7.908,
+        "combat": 8.58,
+        "build_tofu_house": -0.8
+      },
+      "ep_notes": {
+        "explore": {
+          "task": "explore",
+          "reached": true
+        },
+        "chop_tree": {
+          "task": "chop_tree",
+          "logs_broken": 4
+        },
+        "mine_ore": {
+          "task": "mine_ore",
+          "ores_mined": 2
+        },
+        "combat": {
+          "task": "combat",
+          "killed": true
+        },
+        "build_tofu_house": {
+          "task": "build_tofu_house",
+          "planks_placed": 0
+        }
+      },
+      "avg_pi_loss": 0.0684,
+      "avg_vf_loss": 1.9691
+    },
+    {
+      "round": 2,
+      "mean_reward": 4.564,
+      "ep_rewards": {
+        "explore": -7.243,
+        "chop_tree": 12.038,
+        "mine_ore": 0.336,
+        "combat": 8.49,
+        "build_tofu_house": 9.2
+      },
+      "ep_notes": {
+        "explore": {
+          "task": "explore"
+        },
+        "chop_tree": {
+          "task": "chop_tree",
+          "logs_broken": 4
+        },
+        "mine_ore": {
+          "task": "mine_ore",
+          "ores_mined": 0
+        },
+        "combat": {
+          "task": "combat",
+          "killed": true
+        },
+        "build_tofu_house": {
+          "task": "build_tofu_house",
+          "planks_placed": 0
+        }
+      },
+      "avg_pi_loss": 0.0477,
+      "avg_vf_loss": 2.2195
+    },
+    {
+      "round": 3,
+      "mean_reward": 11.254,
+      "ep_rewards": {
+        "explore": 7.692,
+        "chop_tree": 11.842,
+        "mine_ore": 0.606,
+        "combat": -0.87,
+        "build_tofu_house": 37.0
+      },
+      "ep_notes": {
+        "explore": {
+          "task": "explore",
+          "reached": true
+        },
+        "chop_tree": {
+          "task": "chop_tree",
+          "logs_broken": 4
+        },
+        "mine_ore": {
+          "task": "mine_ore",
+          "ores_mined": 0
+        },
+        "combat": {
+          "task": "combat"
+        },
+        "build_tofu_house": {
+          "task": "build_tofu_house",
+          "planks_placed": 15
+        }
+      },
+      "avg_pi_loss": 0.0651,
+      "avg_vf_loss": 9.5694
+    },
+    {
+      "round": 4,
+      "mean_reward": 6.705,
+      "ep_rewards": {
+        "explore": 8.883,
+        "chop_tree": -0.613,
+        "mine_ore": -0.024,
+        "combat": 8.58,
+        "build_tofu_house": 16.7
+      },
+      "ep_notes": {
+        "explore": {
+          "task": "explore",
+          "reached": true
+        },
+        "chop_tree": {
+          "task": "chop_tree",
+          "logs_broken": 0
+        },
+        "mine_ore": {
+          "task": "mine_ore",
+          "ores_mined": 0
+        },
+        "combat": {
+          "task": "combat",
+          "killed": true
+        },
+        "build_tofu_house": {
+          "task": "build_tofu_house",
+          "planks_placed": 7
+        }
+      },
+      "avg_pi_loss": 0.0442,
+      "avg_vf_loss": 2.1839
+    },
+    {
+      "round": 5,
+      "mean_reward": 6.666,
+      "ep_rewards": {
+        "explore": 1.644,
+        "chop_tree": -0.508,
+        "mine_ore": 0.561,
+        "combat": 7.432,
+        "build_tofu_house": 24.2
+      },
+      "ep_notes": {
+        "explore": {
+          "task": "explore"
+        },
+        "chop_tree": {
+          "task": "chop_tree",
+          "logs_broken": 0
+        },
+        "mine_ore": {
+          "task": "mine_ore",
+          "ores_mined": 0
+        },
+        "combat": {
+          "task": "combat",
+          "killed": true
+        },
+        "build_tofu_house": {
+          "task": "build_tofu_house",
+          "planks_placed": 6
+        }
+      },
+      "avg_pi_loss": 0.0419,
+      "avg_vf_loss": 1.4726
+    },
+    {
+      "round": 6,
+      "mean_reward": 7.216,
+      "ep_rewards": {
+        "explore": 0.729,
+        "chop_tree": 0.719,
+        "mine_ore": 1.765,
+        "combat": 8.666,
+        "build_tofu_house": 24.2
+      },
+      "ep_notes": {
+        "explore": {
+          "task": "explore"
+        },
+        "chop_tree": {
+          "task": "chop_tree",
+          "logs_broken": 0
+        },
+        "mine_ore": {
+          "task": "mine_ore",
+          "ores_mined": 0
+        },
+        "combat": {
+          "task": "combat",
+          "killed": true
+        },
+        "build_tofu_house": {
+          "task": "build_tofu_house",
+          "planks_placed": 10
+        }
+      },
+      "avg_pi_loss": 0.0176,
+      "avg_vf_loss": 1.7546
+    }
+  ]
+}

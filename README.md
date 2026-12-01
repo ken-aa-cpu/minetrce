@@ -5,9 +5,12 @@
 
 ### Hugging Face Hub（正規化發布）
 
-- **Model（新手模型 v2 — 真 3D 感知無作弊座標版）**：[kenaa/minetrce-novice-v2](https://huggingface.co/kenaa/minetrce-novice-v2)
+- **Model（老手模型 v1 — 漸進擴充 `mechanics_farm`、凍結 `building`）**：[kenaa/minetrce-veteran-v1](https://huggingface.co/kenaa/minetrce-veteran-v1)
+- **Model（新手模型 v3 — Anti-Xray 表面遮罩＋8 區塊雷達）**：[kenaa/minetrce-novice-v3](https://huggingface.co/kenaa/minetrce-novice-v3)
+- **Model（新手模型 v2）**：[kenaa/minetrce-novice-v2](https://huggingface.co/kenaa/minetrce-novice-v2)
 - **Model（新手模型 v1）**：[kenaa/minetrce-novice-v1](https://huggingface.co/kenaa/minetrce-novice-v1)
 - **Dataset（知識庫＋軌跡資料集）**：[kenaa/minetrce-datasets](https://huggingface.co/datasets/kenaa/minetrce-datasets)
+- **GitHub 原始碼倉庫**：[ken-aa-cpu/minetrce](https://github.com/ken-aa-cpu/minetrce)
 - **三階基準指標規格**：[`spec/minetrce_benchmarks.md`](spec/minetrce_benchmarks.md)
 - **一鍵發布腳本**：[`hub/publish_minetrce.py`](hub/publish_minetrce.py)
 
@@ -50,9 +53,11 @@
   - 建立自動化伺服器部署腳本 [`env/setup_server.py`](env/setup_server.py)（Fabric Loader `0.20.1` + Fabric API `0.116.18+1.21.1` + Carpet `1.4.147+v240613`）
   - 開發並編譯原生橋接模組 [`McAiBridgeMod.java`](env/bridge_mod/src/main/java/com/mcai/bridge/McAiBridgeMod.java)（透過 TCP JSON Lines 提供 `15×15×15` 方塊/實體/狀態感知，並直接呼叫 Carpet `EntityPlayerMPFake` 與 `EntityPlayerActionPack` 控制假人）
   - 建立 Python Gym 介面 [`env/mc_env.py`](env/mc_env.py) 與整合測試 [`tests/test_milestone2_bridge.py`](tests/test_milestone2_bridge.py)（實測 40 步移動 `11.26` 格、視角轉向 `0.0° → 90.0°`、辨識 10 種方塊 ID、無頭加速實測 ~`37.2 TPS`）
-- [x] **Milestone 3 — 新手軌跡自動採集與 Colab Pro 從頭訓練（v1 → v2 真 3D 感知基準版）**
-  - 建立自動化無頭軌跡採集器 [`env/collect_novice_data.py`](env/collect_novice_data.py)，在 Minecraft `1.21.1` 生存模式採集 `novice_v2` 共 **100 回合 / 9,563 步**（移除 `chop_tree`/`mine_ore`/`combat` 目標座標提示，強制模型從 3D 方塊與實體列表感知）
-  - 於 **Colab Pro A100（bf16）** 從頭訓練 `minetrce-novice-v2`（35 Epochs，耗時 **279.45s**），最佳驗證 Loss `1.292`、視角轉向準確率 **`83.5%`**
-  - 官方新手基準測試 [`env/eval_novice.py`](env/eval_novice.py)（15 輪閉環實測）：`mine_ore` 實測平均挖礦 `1.0` 顆、`combat` 殭屍擊殺率 `33.3%` / 存活率 `66.7%`、`build_tofu_house` 平均放置 `6.0` 塊木板、專家路由純度 `98.8%~100%`
-- [ ] **Milestone 4 — 表面遮罩（Anti-Xray）資料重採 ＋ 無頭 PPO 強化學習 ＋ 本地 4B LLM 指揮官整合**
-  - 已在 [`McAiBridgeMod.java`](env/bridge_mod/src/main/java/com/mcai/bridge/McAiBridgeMod.java) 實作 6 鄰面 Anti-Xray 表面方塊遮罩（只回傳暴露於空氣/透明方塊的表面與座標，杜絕透視幻覺）
+- [x] **Milestone 3 — 新手軌跡自動採集與 Colab Pro 從頭訓練（v1 → v3 Anti-Xray＋8 區塊雷達）**
+  - 建立自動化無頭軌跡採集器 [`env/collect_novice_data.py`](env/collect_novice_data.py)，於 Minecraft `1.21.1` 實裝 **6 鄰面 Anti-Xray 表面遮罩** 與 **8 區塊地表雷達（`32×32` 涵蓋 ±128 格）**，採集 `novice_v3` 共 **60 回合 / 5,653 步**
+  - 從零訓練 `minetrce-novice-v3`（`23.51M` 參數，最佳驗證 Loss `1.2416`），於 15 輪官方基準實測：`chop_tree` 最高 **4/4 整棵砍完**（平均 `1.33`）、`mine_ore` 平均 **`1.0` 顆**、`combat` 殭屍擊殺率 **`66.7%`**、`build_tofu_house` 平均 **`2.67` 塊**（`ppo_novice.py` 亦已實作備查）
+- [x] **Milestone 4 — 老手版（Veteran v1）漸進式專家擴充與本地 RTX 4050 GPU 實戰驗證**
+  - 採集 [`env/collect_veteran_data.py`](env/collect_veteran_data.py)（36 回合 / 3,555 步：地獄岩漿橋避險、生怪塔水渠、雙層牆建築）
+  - 透過 [`train/train_veteran.py`](train/train_veteran.py) 凍結 `building` 專家、激活 `mechanics_farm` 並混入 20% 新手回放，於本地 **RTX 4050 Laptop GPU（BF16）** 耗時 **312.16s** 訓練 25 Epochs（`best_val_loss = 0.0495`、轉向準確率 **`98.4%`**）
+  - 實機 GPU 基準 [`env/eval_veteran.py`](env/eval_veteran.py)：單步推論延遲 **`20.88 ms`**（~48 Hz）；`mob_farm_base` 成功放置 `4.67` 塊圓石（`mechanics_farm` 路由 `0.558`）、凍結的 `building` 保留雙層牆建造（`0.991`）、舊挖礦能力保留 `0.67` 顆煤炭、`redstone` 保持 `0.0`
+- [ ] **Milestone 5 — 大師版（Master：紅石電路＋終界龍）與 4B LLM 版本知識指揮官實機陪玩整合**

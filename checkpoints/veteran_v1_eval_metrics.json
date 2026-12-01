@@ -1,0 +1,45 @@
+{
+  "benchmark": "minetrce-veteran-suite-v1",
+  "checkpoint": "minetrce-veteran-v1.pt",
+  "trials_per_task": 3,
+  "avg_latency_ms": 20.88,
+  "nether_hazard": {
+    "reached_rate": 0.0,
+    "alive_rate": 0.333,
+    "avg_routing": {
+      "activity_survival": 0.889,
+      "building": 0.109,
+      "mechanics_farm": 0.002,
+      "redstone": 0.0
+    }
+  },
+  "mob_farm_base": {
+    "avg_cobble_placed": 4.67,
+    "max_cobble_placed": 6,
+    "avg_routing": {
+      "activity_survival": 0.115,
+      "building": 0.327,
+      "mechanics_farm": 0.558,
+      "redstone": 0.0
+    }
+  },
+  "house_wall_2layer": {
+    "avg_planks_placed": 3.67,
+    "max_planks_placed": 6,
+    "avg_routing": {
+      "activity_survival": 0.003,
+      "building": 0.991,
+      "mechanics_farm": 0.006,
+      "redstone": 0.0
+    }
+  },
+  "novice_mine_retention": {
+    "avg_ores_mined": 0.67,
+    "avg_routing": {
+      "activity_survival": 0.999,
+      "building": 0.0,
+      "mechanics_farm": 0.001,
+      "redstone": 0.0
+    }
+  }
+}
