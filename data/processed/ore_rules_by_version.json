@@ -1,0 +1,750 @@
+{
+  "versions": {
+    "1.16.5": {
+      "world_height": {
+        "min_y": 0,
+        "max_y": 256
+      },
+      "ores": {
+        "coal_ore": {
+          "range": [
+            0,
+            128
+          ],
+          "best_y": 64,
+          "peaks": [
+            {
+              "y": 64,
+              "range": [
+                0,
+                128
+              ],
+              "distribution": "uniform",
+              "note": "1.16.5 在 Y=0..127 均勻大量生成，往下挖或山壁都有"
+            }
+          ],
+          "strategy": "在 1.16.5 中，煤炭從 Y=0 到 Y=127 均勻分布，隨便往下挖進石頭層就能穩定找到大量煤炭。"
+        },
+        "iron_ore": {
+          "range": [
+            0,
+            63
+          ],
+          "best_y": 32,
+          "peaks": [
+            {
+              "y": 32,
+              "range": [
+                0,
+                63
+              ],
+              "distribution": "uniform",
+              "note": "Y=0..63 均勻生成"
+            }
+          ],
+          "strategy": "1.16.5 只要挖到 Y=63 以下（例如 Y=11~40）就都會均勻生成鐵礦。"
+        },
+        "gold_ore": {
+          "range": [
+            0,
+            31
+          ],
+          "best_y": 16,
+          "peaks": [
+            {
+              "y": 16,
+              "range": [
+                0,
+                31
+              ],
+              "distribution": "uniform",
+              "note": "一般群系 Y=0..31"
+            },
+            {
+              "y": 55,
+              "range": [
+                32,
+                79
+              ],
+              "distribution": "uniform_badlands",
+              "note": "惡地額外生成"
+            }
+          ],
+          "strategy": "1.16.5 需挖到 Y=31 以下才會有一般金礦。"
+        },
+        "lapis_ore": {
+          "range": [
+            0,
+            30
+          ],
+          "best_y": 15,
+          "peaks": [
+            {
+              "y": 15,
+              "range": [
+                0,
+                30
+              ],
+              "distribution": "triangle",
+              "note": "1.16.5 以 Y=14~16 為峰值"
+            }
+          ],
+          "strategy": "1.16.5 挖青金石請在 Y=14~16 附近。"
+        },
+        "redstone_ore": {
+          "range": [
+            0,
+            15
+          ],
+          "best_y": 11,
+          "peaks": [
+            {
+              "y": 11,
+              "range": [
+                0,
+                15
+              ],
+              "distribution": "uniform",
+              "note": "Y=0..15 均勻生成"
+            }
+          ],
+          "strategy": "1.16.5 紅石集中在 Y=15 以下，通常在 Y=11 與鑽石一起挖。"
+        },
+        "diamond_ore": {
+          "range": [
+            0,
+            15
+          ],
+          "best_y": 11,
+          "peaks": [
+            {
+              "y": 11,
+              "range": [
+                1,
+                15
+              ],
+              "distribution": "uniform",
+              "note": "Y=11 剛好高於 Y=10 岩漿海層，為 1.16.5 標準鑽石層"
+            }
+          ],
+          "strategy": "1.16.5 絕對要在 Y=11（腳底高度）挖礦，正好避開 Y=10 岩漿海並涵蓋主要鑽石層。"
+        }
+      }
+    },
+    "1.18.2": {
+      "world_height": {
+        "min_y": -64,
+        "max_y": 320
+      },
+      "ores": {
+        "coal_ore": {
+          "range": [
+            0,
+            320
+          ],
+          "best_y": 96,
+          "peaks": [
+            {
+              "y": 96,
+              "range": [
+                0,
+                192
+              ],
+              "distribution": "triangle",
+              "note": "主生成帶，Y=96 密度最高，不生成於暴露空氣的極深處"
+            },
+            {
+              "y": 256,
+              "range": [
+                136,
+                320
+              ],
+              "distribution": "uniform",
+              "note": "高山暴露帶生成大量煤炭"
+            }
+          ],
+          "strategy": "在 1.18+ / 1.21.1 不要往地底深處挖煤炭，Y=0 以下幾乎沒有煤；應該上山到 Y=96 左右或 Y>=136 山峰露天採集。"
+        },
+        "iron_ore": {
+          "range": [
+            -64,
+            320
+          ],
+          "best_y": 16,
+          "peaks": [
+            {
+              "y": 232,
+              "range": [
+                80,
+                320
+              ],
+              "distribution": "triangle",
+              "note": "高山帶極高密度鐵礦"
+            },
+            {
+              "y": 16,
+              "range": [
+                -24,
+                56
+              ],
+              "distribution": "triangle",
+              "note": "地下主鐵礦脈與大型鐵礦脈區間"
+            },
+            {
+              "y": -32,
+              "range": [
+                -64,
+                72
+              ],
+              "distribution": "uniform_small",
+              "note": "深層少量均勻分布"
+            }
+          ],
+          "strategy": "地表平地挖鐵推薦 Y=16；若附近有高山（石峰/積雪山坡），直接爬到 Y=232 附近採集最快。"
+        },
+        "copper_ore": {
+          "range": [
+            -16,
+            112
+          ],
+          "best_y": 48,
+          "peaks": [
+            {
+              "y": 48,
+              "range": [
+                -16,
+                112
+              ],
+              "distribution": "triangle",
+              "note": "溶洞(Dripstone Caves)中生成倍率更高"
+            }
+          ],
+          "strategy": "在 Y=48 附近或溶洞生物群系中挖掘銅礦效率最高。"
+        },
+        "lapis_ore": {
+          "range": [
+            -64,
+            64
+          ],
+          "best_y": 0,
+          "peaks": [
+            {
+              "y": 0,
+              "range": [
+                -32,
+                32
+              ],
+              "distribution": "triangle",
+              "note": "Y=0 處密度最高"
+            },
+            {
+              "y": -32,
+              "range": [
+                -64,
+                64
+              ],
+              "distribution": "uniform_buried",
+              "note": "全區間埋藏分布"
+            }
+          ],
+          "strategy": "青金石在 Y=0 附近最集中，建議貼近 Y=0 魚骨挖礦。"
+        },
+        "gold_ore": {
+          "range": [
+            -64,
+            32
+          ],
+          "best_y": -16,
+          "peaks": [
+            {
+              "y": -16,
+              "range": [
+                -64,
+                32
+              ],
+              "distribution": "triangle",
+              "note": "一般群系最佳層數 Y=-16"
+            },
+            {
+              "y": 144,
+              "range": [
+                32,
+                256
+              ],
+              "distribution": "uniform_badlands",
+              "note": "惡地(Badlands)專屬大量高處金礦"
+            }
+          ],
+          "strategy": "一般群系挖金礦到 Y=-16；若身處惡地(Badlands)，直接在 Y=32~256 高處大量開採。"
+        },
+        "redstone_ore": {
+          "range": [
+            -64,
+            15
+          ],
+          "best_y": -59,
+          "peaks": [
+            {
+              "y": -59,
+              "range": [
+                -64,
+                -32
+              ],
+              "distribution": "triangle_bottom",
+              "note": "越接近基岩越多，Y=-59 可避開最底層基岩干擾"
+            }
+          ],
+          "strategy": "紅石礦需使用鐵鎬以上工具，在 Y=-59 挖掘（可與鑽石順便一起挖）。"
+        },
+        "diamond_ore": {
+          "range": [
+            -64,
+            16
+          ],
+          "best_y": -59,
+          "peaks": [
+            {
+              "y": -59,
+              "range": [
+                -64,
+                16
+              ],
+              "distribution": "triangle_bottom",
+              "note": "越深越多，1.20.2+ 提高埋藏生成量；Y=-59 最安全且高產"
+            }
+          ],
+          "strategy": "在 Y=-59 進行雙格高魚骨挖礦或探索深層含水洞穴（須注意深層岩漿湖在 Y=-54 以下常見）。"
+        },
+        "emerald_ore": {
+          "range": [
+            -16,
+            320
+          ],
+          "best_y": 236,
+          "peaks": [
+            {
+              "y": 236,
+              "range": [
+                -16,
+                320
+              ],
+              "distribution": "triangle_mountains",
+              "note": "僅限山地/風襲丘陵/櫻花樹林等山地群系"
+            }
+          ],
+          "strategy": "僅存在於山地系列群系，海拔越高（約 Y=236）生成率越高。"
+        }
+      }
+    },
+    "1.20.4": {
+      "world_height": {
+        "min_y": -64,
+        "max_y": 320
+      },
+      "ores": {
+        "coal_ore": {
+          "range": [
+            0,
+            320
+          ],
+          "best_y": 96,
+          "peaks": [
+            {
+              "y": 96,
+              "range": [
+                0,
+                192
+              ],
+              "distribution": "triangle",
+              "note": "主生成帶，Y=96 密度最高，不生成於暴露空氣的極深處"
+            },
+            {
+              "y": 256,
+              "range": [
+                136,
+                320
+              ],
+              "distribution": "uniform",
+              "note": "高山暴露帶生成大量煤炭"
+            }
+          ],
+          "strategy": "在 1.18+ / 1.21.1 不要往地底深處挖煤炭，Y=0 以下幾乎沒有煤；應該上山到 Y=96 左右或 Y>=136 山峰露天採集。"
+        },
+        "iron_ore": {
+          "range": [
+            -64,
+            320
+          ],
+          "best_y": 16,
+          "peaks": [
+            {
+              "y": 232,
+              "range": [
+                80,
+                320
+              ],
+              "distribution": "triangle",
+              "note": "高山帶極高密度鐵礦"
+            },
+            {
+              "y": 16,
+              "range": [
+                -24,
+                56
+              ],
+              "distribution": "triangle",
+              "note": "地下主鐵礦脈與大型鐵礦脈區間"
+            },
+            {
+              "y": -32,
+              "range": [
+                -64,
+                72
+              ],
+              "distribution": "uniform_small",
+              "note": "深層少量均勻分布"
+            }
+          ],
+          "strategy": "地表平地挖鐵推薦 Y=16；若附近有高山（石峰/積雪山坡），直接爬到 Y=232 附近採集最快。"
+        },
+        "copper_ore": {
+          "range": [
+            -16,
+            112
+          ],
+          "best_y": 48,
+          "peaks": [
+            {
+              "y": 48,
+              "range": [
+                -16,
+                112
+              ],
+              "distribution": "triangle",
+              "note": "溶洞(Dripstone Caves)中生成倍率更高"
+            }
+          ],
+          "strategy": "在 Y=48 附近或溶洞生物群系中挖掘銅礦效率最高。"
+        },
+        "lapis_ore": {
+          "range": [
+            -64,
+            64
+          ],
+          "best_y": 0,
+          "peaks": [
+            {
+              "y": 0,
+              "range": [
+                -32,
+                32
+              ],
+              "distribution": "triangle",
+              "note": "Y=0 處密度最高"
+            },
+            {
+              "y": -32,
+              "range": [
+                -64,
+                64
+              ],
+              "distribution": "uniform_buried",
+              "note": "全區間埋藏分布"
+            }
+          ],
+          "strategy": "青金石在 Y=0 附近最集中，建議貼近 Y=0 魚骨挖礦。"
+        },
+        "gold_ore": {
+          "range": [
+            -64,
+            32
+          ],
+          "best_y": -16,
+          "peaks": [
+            {
+              "y": -16,
+              "range": [
+                -64,
+                32
+              ],
+              "distribution": "triangle",
+              "note": "一般群系最佳層數 Y=-16"
+            },
+            {
+              "y": 144,
+              "range": [
+                32,
+                256
+              ],
+              "distribution": "uniform_badlands",
+              "note": "惡地(Badlands)專屬大量高處金礦"
+            }
+          ],
+          "strategy": "一般群系挖金礦到 Y=-16；若身處惡地(Badlands)，直接在 Y=32~256 高處大量開採。"
+        },
+        "redstone_ore": {
+          "range": [
+            -64,
+            15
+          ],
+          "best_y": -59,
+          "peaks": [
+            {
+              "y": -59,
+              "range": [
+                -64,
+                -32
+              ],
+              "distribution": "triangle_bottom",
+              "note": "越接近基岩越多，Y=-59 可避開最底層基岩干擾"
+            }
+          ],
+          "strategy": "紅石礦需使用鐵鎬以上工具，在 Y=-59 挖掘（可與鑽石順便一起挖）。"
+        },
+        "diamond_ore": {
+          "range": [
+            -64,
+            16
+          ],
+          "best_y": -59,
+          "peaks": [
+            {
+              "y": -59,
+              "range": [
+                -64,
+                16
+              ],
+              "distribution": "triangle_bottom",
+              "note": "越深越多，1.20.2+ 提高埋藏生成量；Y=-59 最安全且高產"
+            }
+          ],
+          "strategy": "在 Y=-59 進行雙格高魚骨挖礦或探索深層含水洞穴（須注意深層岩漿湖在 Y=-54 以下常見）。"
+        },
+        "emerald_ore": {
+          "range": [
+            -16,
+            320
+          ],
+          "best_y": 236,
+          "peaks": [
+            {
+              "y": 236,
+              "range": [
+                -16,
+                320
+              ],
+              "distribution": "triangle_mountains",
+              "note": "僅限山地/風襲丘陵/櫻花樹林等山地群系"
+            }
+          ],
+          "strategy": "僅存在於山地系列群系，海拔越高（約 Y=236）生成率越高。"
+        }
+      }
+    },
+    "1.21.1": {
+      "world_height": {
+        "min_y": -64,
+        "max_y": 320
+      },
+      "ores": {
+        "coal_ore": {
+          "range": [
+            0,
+            320
+          ],
+          "best_y": 96,
+          "peaks": [
+            {
+              "y": 96,
+              "range": [
+                0,
+                192
+              ],
+              "distribution": "triangle",
+              "note": "主生成帶，Y=96 密度最高，不生成於暴露空氣的極深處"
+            },
+            {
+              "y": 256,
+              "range": [
+                136,
+                320
+              ],
+              "distribution": "uniform",
+              "note": "高山暴露帶生成大量煤炭"
+            }
+          ],
+          "strategy": "在 1.18+ / 1.21.1 不要往地底深處挖煤炭，Y=0 以下幾乎沒有煤；應該上山到 Y=96 左右或 Y>=136 山峰露天採集。"
+        },
+        "iron_ore": {
+          "range": [
+            -64,
+            320
+          ],
+          "best_y": 16,
+          "peaks": [
+            {
+              "y": 232,
+              "range": [
+                80,
+                320
+              ],
+              "distribution": "triangle",
+              "note": "高山帶極高密度鐵礦"
+            },
+            {
+              "y": 16,
+              "range": [
+                -24,
+                56
+              ],
+              "distribution": "triangle",
+              "note": "地下主鐵礦脈與大型鐵礦脈區間"
+            },
+            {
+              "y": -32,
+              "range": [
+                -64,
+                72
+              ],
+              "distribution": "uniform_small",
+              "note": "深層少量均勻分布"
+            }
+          ],
+          "strategy": "地表平地挖鐵推薦 Y=16；若附近有高山（石峰/積雪山坡），直接爬到 Y=232 附近採集最快。"
+        },
+        "copper_ore": {
+          "range": [
+            -16,
+            112
+          ],
+          "best_y": 48,
+          "peaks": [
+            {
+              "y": 48,
+              "range": [
+                -16,
+                112
+              ],
+              "distribution": "triangle",
+              "note": "溶洞(Dripstone Caves)中生成倍率更高"
+            }
+          ],
+          "strategy": "在 Y=48 附近或溶洞生物群系中挖掘銅礦效率最高。"
+        },
+        "lapis_ore": {
+          "range": [
+            -64,
+            64
+          ],
+          "best_y": 0,
+          "peaks": [
+            {
+              "y": 0,
+              "range": [
+                -32,
+                32
+              ],
+              "distribution": "triangle",
+              "note": "Y=0 處密度最高"
+            },
+            {
+              "y": -32,
+              "range": [
+                -64,
+                64
+              ],
+              "distribution": "uniform_buried",
+              "note": "全區間埋藏分布"
+            }
+          ],
+          "strategy": "青金石在 Y=0 附近最集中，建議貼近 Y=0 魚骨挖礦。"
+        },
+        "gold_ore": {
+          "range": [
+            -64,
+            32
+          ],
+          "best_y": -16,
+          "peaks": [
+            {
+              "y": -16,
+              "range": [
+                -64,
+                32
+              ],
+              "distribution": "triangle",
+              "note": "一般群系最佳層數 Y=-16"
+            },
+            {
+              "y": 144,
+              "range": [
+                32,
+                256
+              ],
+              "distribution": "uniform_badlands",
+              "note": "惡地(Badlands)專屬大量高處金礦"
+            }
+          ],
+          "strategy": "一般群系挖金礦到 Y=-16；若身處惡地(Badlands)，直接在 Y=32~256 高處大量開採。"
+        },
+        "redstone_ore": {
+          "range": [
+            -64,
+            15
+          ],
+          "best_y": -59,
+          "peaks": [
+            {
+              "y": -59,
+              "range": [
+                -64,
+                -32
+              ],
+              "distribution": "triangle_bottom",
+              "note": "越接近基岩越多，Y=-59 可避開最底層基岩干擾"
+            }
+          ],
+          "strategy": "紅石礦需使用鐵鎬以上工具，在 Y=-59 挖掘（可與鑽石順便一起挖）。"
+        },
+        "diamond_ore": {
+          "range": [
+            -64,
+            16
+          ],
+          "best_y": -59,
+          "peaks": [
+            {
+              "y": -59,
+              "range": [
+                -64,
+                16
+              ],
+              "distribution": "triangle_bottom",
+              "note": "越深越多，1.20.2+ 提高埋藏生成量；Y=-59 最安全且高產"
+            }
+          ],
+          "strategy": "在 Y=-59 進行雙格高魚骨挖礦或探索深層含水洞穴（須注意深層岩漿湖在 Y=-54 以下常見）。"
+        },
+        "emerald_ore": {
+          "range": [
+            -16,
+            320
+          ],
+          "best_y": 236,
+          "peaks": [
+            {
+              "y": 236,
+              "range": [
+                -16,
+                320
+              ],
+              "distribution": "triangle_mountains",
+              "note": "僅限山地/風襲丘陵/櫻花樹林等山地群系"
+            }
+          ],
+          "strategy": "僅存在於山地系列群系，海拔越高（約 Y=236）生成率越高。"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Large model checkpoints, datasets, and bundles (hosted on Hugging Face Hub)
+checkpoints/*.pt
+*.tar.gz
+data/raw/
+data/trajectories/*.npz
+
+# Headless Minecraft server runtime, world saves, and downloaded JARs (reproducible via env/setup_server.py)
+env/server/
+
+# Gradle / Fabric Loom build artifacts
+env/bridge_mod/.gradle/
+env/bridge_mod/build/
+env/bridge_mod/run/
+env/bridge_mod/.idea/
+
+# Hugging Face local staging
+hub/staging/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

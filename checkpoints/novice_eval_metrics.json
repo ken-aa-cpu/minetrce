@@ -1,0 +1,77 @@
+{
+  "explore": {
+    "steps": 40,
+    "moved_xz": 16.7,
+    "yaw_change": 0.0,
+    "attack_ticks": 0,
+    "use_ticks": 0,
+    "avg_latency_ms": 136.36,
+    "avg_routing": {
+      "activity_survival": 0.997,
+      "building": 0.003,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    },
+    "alive": true
+  },
+  "chop_tree": {
+    "steps": 45,
+    "moved_xz": 4.2,
+    "yaw_change": 0.0,
+    "attack_ticks": 0,
+    "use_ticks": 0,
+    "avg_latency_ms": 76.53,
+    "avg_routing": {
+      "activity_survival": 0.999,
+      "building": 0.001,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    },
+    "alive": true
+  },
+  "mine_ore": {
+    "steps": 45,
+    "moved_xz": 4.2,
+    "yaw_change": 0.0,
+    "attack_ticks": 0,
+    "use_ticks": 0,
+    "avg_latency_ms": 47.18,
+    "avg_routing": {
+      "activity_survival": 0.999,
+      "building": 0.001,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    },
+    "alive": true
+  },
+  "combat": {
+    "steps": 45,
+    "moved_xz": 38.31,
+    "yaw_change": -50.0,
+    "attack_ticks": 3,
+    "use_ticks": 0,
+    "avg_latency_ms": 66.34,
+    "avg_routing": {
+      "activity_survival": 0.991,
+      "building": 0.009,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    },
+    "alive": true
+  },
+  "build_tofu_house": {
+    "steps": 45,
+    "moved_xz": 0.0,
+    "yaw_change": 0.0,
+    "attack_ticks": 0,
+    "use_ticks": 45,
+    "avg_latency_ms": 34.6,
+    "avg_routing": {
+      "activity_survival": 0.003,
+      "building": 0.997,
+      "mechanics_farm": 0.0,
+      "redstone": 0.0
+    },
+    "alive": true
+  }
+}

@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "mc_ai_bridge",
+	"version": "${version}",
+	"name": "MC AI Bridge",
+	"description": "Structured 3D voxel/entity perception and action bridge for MC Skill-MoE RL.",
+	"authors": [
+		"MC AI"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.mcai.bridge.McAiBridgeMod"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*",
+		"carpet": "*"
+	}
+}
