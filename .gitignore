@@ -8,6 +8,8 @@ __pycache__/
 
 # Large model checkpoints, datasets, and bundles (hosted on Hugging Face Hub)
 checkpoints/*.pt
+checkpoints/*.tar.gz
+checkpoints/minetrce-brain-4b-lora/
 *.tar.gz
 data/raw/
 data/trajectories/*.npz

@@ -5,6 +5,7 @@
 
 ### Hugging Face Hub（正規化發布）
 
+- **Brain LoRA（高階知識＋思考鏈總指揮官）**：[kenaa/minetrce-brain-4b-lora](https://huggingface.co/kenaa/minetrce-brain-4b-lora)
 - **Model（老手模型 v1 — 漸進擴充 `mechanics_farm`、凍結 `building`）**：[kenaa/minetrce-veteran-v1](https://huggingface.co/kenaa/minetrce-veteran-v1)
 - **Model（新手模型 v3 — Anti-Xray 表面遮罩＋8 區塊雷達）**：[kenaa/minetrce-novice-v3](https://huggingface.co/kenaa/minetrce-novice-v3)
 - **Model（新手模型 v2）**：[kenaa/minetrce-novice-v2](https://huggingface.co/kenaa/minetrce-novice-v2)
@@ -60,4 +61,8 @@
   - 採集 [`env/collect_veteran_data.py`](env/collect_veteran_data.py)（36 回合 / 3,555 步：地獄岩漿橋避險、生怪塔水渠、雙層牆建築）
   - 透過 [`train/train_veteran.py`](train/train_veteran.py) 凍結 `building` 專家、激活 `mechanics_farm` 並混入 20% 新手回放，於本地 **RTX 4050 Laptop GPU（BF16）** 耗時 **312.16s** 訓練 25 Epochs（`best_val_loss = 0.0495`、轉向準確率 **`98.4%`**）
   - 實機 GPU 基準 [`env/eval_veteran.py`](env/eval_veteran.py)：單步推論延遲 **`20.88 ms`**（~48 Hz）；`mob_farm_base` 成功放置 `4.67` 塊圓石（`mechanics_farm` 路由 `0.558`）、凍結的 `building` 保留雙層牆建造（`0.991`）、舊挖礦能力保留 `0.67` 顆煤炭、`redstone` 保持 `0.0`
-- [ ] **Milestone 5 — 大師版（Master：紅石電路＋終界龍）與 4B LLM 版本知識指揮官實機陪玩整合**
+- [x] **Milestone 4.5 — 版本知識＋情境思考鏈（CoT）餵養與模型主導雙腦總管**
+  - 產出 **1,497 筆**零幻覺跨版本知識＋自適應思考鏈資料集 [`mc_knowledge_cot_sft.jsonl`](data/processed/mc_knowledge_cot_sft.jsonl)（含礦層多視角問答、完整合成鏈、生怪塔／紅石／鑽石裝規劃，以及「牆後怪物忽略 vs 無遮擋即時反射」情境）
+  - 於 **Colab Pro L4** 以 Unsloth QLoRA 微調 `Qwen3.5-4B` 共 3 Epochs（282 steps，`train_loss = 0.2445`），產出 [`minetrce-brain-4b-lora`](https://huggingface.co/kenaa/minetrce-brain-4b-lora)
+  - 實作 [`runtime/dual_brain_agent.py`](runtime/dual_brain_agent.py)（含防刷屏冷卻的 `BackgroundAlertThrottler` 與視線遮擋偵測，將 System 1 / System 2 切換主導權完整交給模型）
+- [ ] **Milestone 5 — 大師版（Master：紅石電路＋終界龍）與真機 Minecraft 1.21.1 聊天陪玩整合**
