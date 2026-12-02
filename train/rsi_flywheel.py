@@ -14,7 +14,8 @@ from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import ConcatDataset, DataLoader, Dataset
+import torch.nn.functional as F
+from torch.utils.data import ConcatDataset, DataLoader, Dataset, Subset
 
 from mc_ai.env.collect_novice_data import (
     count_voxel_id,
@@ -420,6 +421,7 @@ def run_episode(
     steps: List[Dict[str, Any]] = []
     plan_idx = 0
     rescue_remaining = 0
+    active_mistake: Optional[str] = None
     spin_events = 0
     stuck_events = 0
     whiff_events = 0
@@ -437,9 +439,11 @@ def run_episode(
         max_items_gained = max(max_items_gained, items_gained)
 
         if teacher is not None and rescue_remaining > 0:
-            action = teacher.act(obs, info, goal, vocab)
+            action = teacher.act(obs, info, goal, vocab, mistake=active_mistake)
             is_teacher = True
             rescue_remaining -= 1
+            if rescue_remaining == 0:
+                active_mistake = None
             teacher_steps += 1
         else:
             action, _, _ = _predict_step(policy, history, obs, goal, device)
@@ -483,6 +487,7 @@ def run_episode(
 
         if mistake is not None and teacher is not None and rescue_remaining == 0:
             rescue_remaining = rescue_ticks
+            active_mistake = mistake
             detector.reset()
 
     if task_name in ("real_chop_wood", "real_mine_ore"):
@@ -572,6 +577,26 @@ def evaluate_pure_native(
     }
 
 
+def _kl_logits(cur_logits: torch.Tensor, ref_logits: torch.Tensor) -> torch.Tensor:
+    cur_log_p = F.log_softmax(cur_logits.float().flatten(0, 1), dim=-1)
+    ref_p = F.softmax(ref_logits.float().flatten(0, 1), dim=-1)
+    return F.kl_div(cur_log_p, ref_p, reduction="batchmean")
+
+
+def _compute_kl_anchor_loss(out: Dict[str, torch.Tensor], ref_out: Dict[str, torch.Tensor]) -> torch.Tensor:
+    kl_loss = (
+        _kl_logits(out["dyaw_logits"], ref_out["dyaw_logits"])
+        + _kl_logits(out["dpitch_logits"], ref_out["dpitch_logits"])
+        + _kl_logits(out["attack_logits"], ref_out["attack_logits"])
+        + _kl_logits(out["use_logits"], ref_out["use_logits"])
+    )
+    move_mse = F.mse_loss(
+        torch.sigmoid(out["movement_logits"].float()),
+        torch.sigmoid(ref_out["movement_logits"].float()),
+    )
+    return kl_loss + move_mse
+
+
 def _finetune_cycle(
     ckpt_in: Path,
     ckpt_out: Path,
@@ -583,8 +608,10 @@ def _finetune_cycle(
     batch_size: int,
     grad_accum_steps: int,
     seq_len: int,
+    kl_coef: float = 0.15,
+    ref_ckpt_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Phase C: Anti-forgetting replay fine-tuning with frozen native knowledge heads."""
+    """Phase C: Anti-forgetting replay fine-tuning with frozen knowledge heads & KL anchor."""
     ckpt = torch.load(ckpt_in, map_location=device, weights_only=False)
     cfg = MCPolicyConfig(**ckpt["config"])
     policy = MCSkillMoEPolicy(cfg).to(device)
@@ -604,6 +631,19 @@ def _finetune_cycle(
     amp_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if use_fp16 else torch.float32)
     use_amp = use_bf16 or use_fp16
 
+    # Frozen reference copy of starting Cycle 0 policy for KL-divergence anchoring (runs under bf16 autocast)
+    ref_policy: Optional[MCSkillMoEPolicy] = None
+    if kl_coef > 0.0:
+        anchor_path = ref_ckpt_path if ref_ckpt_path is not None else ckpt_in
+        ref_ckpt = ckpt if anchor_path == ckpt_in else torch.load(anchor_path, map_location=device, weights_only=False)
+        ref_cfg = MCPolicyConfig(**ref_ckpt["config"])
+        ref_policy = MCSkillMoEPolicy(ref_cfg).to(device)
+        ref_policy.load_state_dict(ref_ckpt["model_state_dict"])
+        ref_policy.set_stage("master")
+        ref_policy.eval()
+        for p in ref_policy.parameters():
+            p.requires_grad = False
+
     dagger_npz = np.load(dagger_path)
     dagger_arrays = {k: dagger_npz[k] for k in dagger_npz.files}
     dagger_eps = {int(x) for x in np.unique(dagger_arrays["episode_id"])}
@@ -615,19 +655,13 @@ def _finetune_cycle(
         MC_AI_ROOT / "data" / "trajectories" / "veteran_v1_dataset.npz",
         MC_AI_ROOT / "data" / "trajectories" / "master_v1_dataset.npz",
     ]
-    train_sets: List[Dataset] = [dagger_ds]
-    # Upsample DAgger windows so recovery trajectories strongly influence gradients
-    if len(dagger_ds) > 0:
-        repeat_n = max(1, min(6, 1200 // max(1, len(dagger_ds))))
-        for _ in range(repeat_n - 1):
-            train_sets.append(dagger_ds)
-
     atk_pos = float((dagger_arrays["act_attack"] == 1).sum())
     atk_neg = float((dagger_arrays["act_attack"] == 0).sum())
     use_pos = float((dagger_arrays["act_use"] == 1).sum())
     use_neg = float((dagger_arrays["act_use"] == 0).sum())
 
     rng = np.random.default_rng(2026)
+    replay_sets: List[Dataset] = []
     for rp in replay_paths:
         if not rp.is_file():
             continue
@@ -635,12 +669,39 @@ def _finetune_cycle(
         r_arrays = {k: r_npz[k] for k in r_npz.files}
         eps = sorted({int(x) for x in np.unique(r_arrays["episode_id"])})
         rng.shuffle(eps)
-        keep_eps = set(eps[: max(2, int(len(eps) * 0.35))])
-        train_sets.append(FoundationSequenceDataset(r_arrays, keep_eps, seq_len=seq_len, stride=6))
+        keep_eps = set(eps[: max(2, int(len(eps) * 0.50))])
+        replay_sets.append(FoundationSequenceDataset(r_arrays, keep_eps, seq_len=seq_len, stride=5))
         atk_pos += float((r_arrays["act_attack"] == 1).sum())
         atk_neg += float((r_arrays["act_attack"] == 0).sum())
         use_pos += float((r_arrays["act_use"] == 1).sum())
         use_neg += float((r_arrays["act_use"] == 0).sum())
+
+    # Enforce balanced ~60% existing replay + ~40% new DAgger/verified-win windows
+    train_sets: List[Dataset] = []
+    n_dagger_raw = len(dagger_ds)
+    replay_ds: Optional[Dataset] = ConcatDataset(replay_sets) if replay_sets else None
+    n_replay_raw = len(replay_ds) if replay_ds is not None else 0
+    if n_dagger_raw > 0 and replay_ds is not None and n_replay_raw > 0:
+        repeat_n = max(1, min(8, int(round((0.40 / 0.60) * n_replay_raw / n_dagger_raw))))
+        n_dagger_eff = repeat_n * n_dagger_raw
+        n_replay_target = int(round(n_dagger_eff * (0.60 / 0.40)))
+        if n_replay_raw > n_replay_target and n_replay_target > 0:
+            sel_idx = rng.choice(n_replay_raw, size=n_replay_target, replace=False)
+            replay_final: Dataset = Subset(replay_ds, sel_idx.tolist())
+        else:
+            replay_final = replay_ds
+        n_replay_eff = len(replay_final)
+        train_sets = [dagger_ds] * repeat_n + [replay_final]
+    else:
+        if n_dagger_raw > 0:
+            train_sets.append(dagger_ds)
+        if replay_ds is not None and n_replay_raw > 0:
+            train_sets.append(replay_ds)
+        n_dagger_eff = n_dagger_raw
+        n_replay_eff = n_replay_raw
+
+    replay_ratio = round(n_replay_eff / max(1, n_replay_eff + n_dagger_eff), 4)
+    dagger_ratio = round(n_dagger_eff / max(1, n_replay_eff + n_dagger_eff), 4)
 
     attack_weights = torch.tensor([1.0, min(6.0, max(1.0, atk_neg) / max(1.0, atk_pos))], device=device)
     use_weights = torch.tensor([1.0, min(8.0, max(1.0, use_neg) / max(1.0, use_pos))], device=device)
@@ -668,9 +729,11 @@ def _finetune_cycle(
 
     t0 = time.perf_counter()
     epoch_losses: List[float] = []
+    epoch_kl_losses: List[float] = []
     for ep in range(1, epochs + 1):
         policy.train()
         ep_loss = 0.0
+        ep_kl = 0.0
         steps = 0
         optimizer.zero_grad(set_to_none=True)
         for b_idx, batch in enumerate(train_loader, start=1):
@@ -678,6 +741,13 @@ def _finetune_cycle(
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 out = policy(dev_batch)
                 loss, _ = compute_losses(out, dev_batch, attack_weights, use_weights)
+                kl_val = 0.0
+                if ref_policy is not None and kl_coef > 0.0:
+                    with torch.no_grad():
+                        ref_out = ref_policy(dev_batch)
+                    kl_loss = _compute_kl_anchor_loss(out, ref_out)
+                    loss = loss + kl_coef * kl_loss
+                    kl_val = float(kl_loss.item())
                 scaled_loss = loss / max(1, grad_accum_steps)
             scaler.scale(scaled_loss).backward()
             if b_idx % max(1, grad_accum_steps) == 0:
@@ -687,6 +757,7 @@ def _finetune_cycle(
                 scaler.update()
                 optimizer.zero_grad(set_to_none=True)
             ep_loss += float(loss.item())
+            ep_kl += kl_val
             steps += 1
         if steps % max(1, grad_accum_steps) != 0:
             scaler.unscale_(optimizer)
@@ -695,8 +766,15 @@ def _finetune_cycle(
             scaler.update()
             optimizer.zero_grad(set_to_none=True)
         avg_loss = ep_loss / max(1, steps)
+        avg_kl = ep_kl / max(1, steps)
         epoch_losses.append(round(avg_loss, 4))
-        print(f"[Phase C Epoch {ep}/{epochs}] loss={avg_loss:.4f} (batches={steps})")
+        epoch_kl_losses.append(round(avg_kl, 4))
+        print(f"[Phase C Epoch {ep}/{epochs}] loss={avg_loss:.4f} kl={avg_kl:.4f} (batches={steps})")
+
+    if ref_policy is not None:
+        del ref_policy
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
 
     policy.eval()
     k_eval = evaluate_knowledge(policy, k_val_loader, device, amp_dtype, use_amp)
@@ -707,7 +785,7 @@ def _finetune_cycle(
     torch.save(
         {
             "stage": "master",
-            "model_name": "minetrce-flywheel-c1",
+            "model_name": ckpt_out.stem,
             "config": cfg.__dict__,
             "vocab_sizes": ckpt.get("vocab_sizes", vocab["sizes"]),
             "semantic_tables_loaded": ckpt.get("semantic_tables_loaded", True),
@@ -719,11 +797,19 @@ def _finetune_cycle(
     return {
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "bf16": use_bf16,
+        "kl_coef": kl_coef,
+        "lr": lr,
+        "epochs": epochs,
         "frozen_knowledge_params": len(frozen_names),
         "dagger_steps": int(len(dagger_arrays["episode_id"])),
         "dagger_windows": len(dagger_ds),
+        "dagger_effective_windows": n_dagger_eff,
+        "replay_windows": n_replay_eff,
+        "replay_ratio": replay_ratio,
+        "dagger_ratio": dagger_ratio,
         "total_train_windows": len(train_ds),
         "epoch_losses": epoch_losses,
+        "epoch_kl_losses": epoch_kl_losses,
         "knowledge_eval": k_eval,
         "version_probes": ver_probes,
         "semantic_zero_shot_probes": sem_probes,
@@ -734,18 +820,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="100% Local Zero-API RSI Data Flywheel for minetrce.")
     parser.add_argument("--ckpt", type=Path, default=DEFAULT_CKPT)
     parser.add_argument("--cycles", type=int, default=1)
+    parser.add_argument("--cycle-id", type=int, default=1)
     parser.add_argument("--episodes-per-task", type=int, default=6)
     parser.add_argument("--eval-episodes", type=int, default=2)
     parser.add_argument("--tick-rate", type=int, default=200)
-    parser.add_argument("--epochs", type=int, default=4)
-    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--lr", type=float, default=5e-5)
+    parser.add_argument("--kl-coef", type=float, default=0.15)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--grad-accum-steps", type=int, default=4)
     parser.add_argument("--seq-len", type=int, default=16)
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT_CKPT)
-    parser.add_argument("--metrics-out", type=Path, default=DEFAULT_METRICS_OUT)
-    parser.add_argument("--dagger-out", type=Path, default=DEFAULT_DAGGER_OUT)
+    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--metrics-out", type=Path, default=None)
+    parser.add_argument("--dagger-out", type=Path, default=None)
     args = parser.parse_args()
+
+    if args.out is None:
+        args.out = MC_AI_ROOT / "checkpoints" / f"minetrce-flywheel-c{args.cycle_id}.pt"
+    if args.metrics_out is None:
+        args.metrics_out = MC_AI_ROOT / "checkpoints" / f"rsi_flywheel_c{args.cycle_id}_metrics.json"
+    if args.dagger_out is None:
+        args.dagger_out = MC_AI_ROOT / "data" / "trajectories" / f"flywheel_cycle{args.cycle_id}_dagger.npz"
 
     vocab = json.loads(VOCAB_PATH.read_text(encoding="utf-8"))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -813,7 +908,7 @@ def main() -> None:
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
-        print("[Phase C] Anti-Forgetting Replay Fine-Tuning (bf16)...")
+        print(f"[Phase C] Anti-Forgetting Replay Fine-Tuning (bf16, kl_coef={args.kl_coef})...")
         train_stats = _finetune_cycle(
             ckpt_in=current_ckpt,
             ckpt_out=args.out,
@@ -825,6 +920,8 @@ def main() -> None:
             batch_size=args.batch_size,
             grad_accum_steps=args.grad_accum_steps,
             seq_len=args.seq_len,
+            kl_coef=args.kl_coef,
+            ref_ckpt_path=args.ckpt,
         )
 
         # Phase D: Post-Cycle Pure-Native Eval (Teacher OFF) + Gating
@@ -854,12 +951,13 @@ def main() -> None:
                 )
             )
         )
+        cycle_num = args.cycle_id if args.cycles == 1 else cycle_idx
         cycle_report = {
-            "cycle": cycle_idx,
+            "cycle": cycle_num,
             "base_checkpoint": current_ckpt.name,
             "new_checkpoint": args.out.name,
             "cycle0_pure_native": baseline_eval,
-            "cycle1_pure_native": post_eval,
+            f"cycle{cycle_num}_pure_native": post_eval,
             "dagger_rollout_win_rate": round(rollout_wins / max(1, rollout_total), 4),
             "dagger_kept_steps": saved_steps,
             "train_stats": train_stats,

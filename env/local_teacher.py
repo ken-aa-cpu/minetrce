@@ -161,14 +161,39 @@ class LocalRescueTeacher:
                     has_tall = True
         return has_ledge, has_tall
 
+    def _side_clearance(self, obs: ObservationPacket, yaw_deg: float) -> int:
+        """Count non-solid feet+head voxels along a given heading (1..2 blocks out)."""
+        rad = math.radians(yaw_deg)
+        fx = -math.sin(rad)
+        fz = math.cos(rad)
+        clear = 0
+        for dist in (1.0, 1.75):
+            rx = VOXEL_RADIUS + int(round(fx * dist))
+            rz = VOXEL_RADIUS + int(round(fz * dist))
+            if 0 <= rx < VOXEL_SIZE and 0 <= rz < VOXEL_SIZE:
+                if int(obs.voxels[VOXEL_RADIUS, rz, rx]) in self.non_solid_ids:
+                    clear += 1
+                if int(obs.voxels[VOXEL_RADIUS + 1, rz, rx]) in self.non_solid_ids:
+                    clear += 1
+        return clear
+
+    def _stuck_avoidance_steer(self, obs: ObservationPacket, yaw_deg: float) -> Tuple[bool, bool, float]:
+        """Choose (left, right, dyaw) to route around head-level obstacles in 15x15x15 voxels."""
+        left_clear = self._side_clearance(obs, yaw_deg - 45.0)
+        right_clear = self._side_clearance(obs, yaw_deg + 45.0)
+        if left_clear >= right_clear:
+            return True, False, -22.0
+        return False, True, 22.0
+
     def act(
         self,
         obs: ObservationPacket,
         info: Dict[str, Any],
         goal: GoalPacket,
         vocab: Optional[Dict[str, Any]] = None,
+        mistake: Optional[str] = None,
     ) -> ActionPacket:
-        """Compute a clean local recovery ActionPacket (W movement, no D strafe-circling)."""
+        """Compute a clean local recovery ActionPacket with stuck obstacle-avoidance & combat recovery."""
         _ = vocab  # Signature compatibility if caller passes vocab explicitly
         pos = tuple(float(v) for v in info["pos"])
         yaw = float(info["yaw"])
@@ -176,9 +201,20 @@ class LocalRescueTeacher:
         cur_slot = int(obs.self_state[11] * 8.0 + 0.5)
         in_water = float(obs.self_state[5]) > 0.5
         has_ledge, has_tall = self.check_ledge_ahead(obs, yaw)
-        should_jump = has_ledge or in_water
+        should_jump = has_ledge or in_water or (mistake == "stuck")
 
         gtype = int(goal.goal_type)
+
+        # Stuck obstacle-avoidance: route around 2-block walls/trees instead of pushing head-on
+        if mistake == "stuck" and has_tall:
+            steer_left, steer_right, steer_dyaw = self._stuck_avoidance_steer(obs, yaw)
+            return ActionPacket(
+                forward=True,
+                left=steer_left,
+                right=steer_right,
+                jump=True,
+                dyaw=steer_dyaw,
+            )
 
         # 1. Chop tree / Mine ore: lock onto nearest target voxel (or fallback to goal_rel_xyz)
         if gtype in (int(GoalType.CHOP_TREE), int(GoalType.MINE_ORE)):
@@ -201,7 +237,7 @@ class LocalRescueTeacher:
                 dyaw, dpitch = aim_delta(pos, yaw, pitch, target_xyz)
                 aligned = abs(dyaw) <= 15.0 and abs(dpitch) <= 20.0
                 return ActionPacket(
-                    forward=dist > 2.2,
+                    forward=True if mistake == "stuck" else (dist > 2.2),
                     jump=should_jump,
                     dyaw=dyaw,
                     dpitch=dpitch,
@@ -210,12 +246,12 @@ class LocalRescueTeacher:
                 )
             return ActionPacket(forward=True, jump=should_jump, dyaw=15.0, hotbar_slot=hb_cmd)
 
-        # 2. Combat: eat if low health/food, else lock onto nearest hostile entity
+        # 2. Combat: eat if health < 0.60 (or low food) and food present, else lock onto nearest hostile
         if gtype == int(GoalType.COMBAT):
             health = float(obs.self_state[0])
             food = float(obs.self_state[1])
             food_slot = self._find_hotbar_slot(obs, self.food_ids)
-            if (health < 0.55 or food < 0.6) and food_slot >= 0:
+            if (health < 0.60 or food < 0.6) and food_slot >= 0:
                 return ActionPacket(
                     back=True,
                     jump=in_water,
@@ -239,8 +275,8 @@ class LocalRescueTeacher:
                 dyaw, dpitch = aim_delta(pos, yaw, pitch, aim_xyz)
                 aligned = abs(dyaw) <= 18.0
                 return ActionPacket(
-                    forward=dist > 2.2,
-                    sprint=dist > 4.0 and not has_ledge,
+                    forward=True,
+                    sprint=(dist > 3.5),
                     jump=should_jump,
                     dyaw=dyaw,
                     dpitch=dpitch,

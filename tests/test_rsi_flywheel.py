@@ -160,8 +160,66 @@ class TestRSIFlywheel(unittest.TestCase):
 
         act = teacher.act(obs, info, goal, self.vocab)
         self.assertTrue(act.attack_mine)
+        self.assertTrue(act.forward)
+        self.assertFalse(act.sprint)
         self.assertEqual(act.hotbar_slot, 5)
         self.assertFalse(act.right)
+
+    def test_local_rescue_teacher_stuck_obstacle_avoidance(self) -> None:
+        teacher = LocalRescueTeacher(self.vocab)
+        stone_id = int(self.b["stone"])
+        # Yaw=0 (+Z). Place 2-block wall ahead at z=+1 (feet & head) and block right-front (x=-1, z=+1)
+        # so left-front (+X) is clearer.
+        obs = _make_obs(
+            self.air_id,
+            blocks_at={
+                (VOXEL_RADIUS, VOXEL_RADIUS + 1, VOXEL_RADIUS): stone_id,
+                (VOXEL_RADIUS + 1, VOXEL_RADIUS + 1, VOXEL_RADIUS): stone_id,
+                (VOXEL_RADIUS, VOXEL_RADIUS + 1, VOXEL_RADIUS - 1): stone_id,
+                (VOXEL_RADIUS + 1, VOXEL_RADIUS + 1, VOXEL_RADIUS - 1): stone_id,
+            },
+        )
+        info = {"pos": (0.5, 64.0, 0.5), "yaw": 0.0, "pitch": 0.0, "alive": True}
+        goal = GoalPacket(goal_type=int(GoalType.GO_TO), target_rel_xyz=(0.0, 0.0, 8.0))
+
+        act = teacher.act(obs, info, goal, self.vocab, mistake="stuck")
+        self.assertTrue(act.forward)
+        self.assertTrue(act.jump)
+        self.assertTrue(act.left)
+        self.assertFalse(act.right)
+        self.assertLess(act.dyaw, 0.0)
+
+    def test_local_rescue_teacher_combat_sprint_and_heal(self) -> None:
+        teacher = LocalRescueTeacher(self.vocab)
+        sword_id = int(self.it["iron_sword"])
+        beef_id = int(self.it["cooked_beef"])
+        zombie_id = int(self.en["zombie"])
+
+        # Distant zombie (> 3.5) with full health -> forward + sprint, no swing
+        obs_far = _make_obs(
+            self.air_id,
+            hotbar={2: (sword_id, 1.0), 4: (beef_id, 8.0)},
+            entities=[(zombie_id, 0.0, 0.0, 5.0, 1.0, 5.0)],
+            selected_slot=0,
+        )
+        info = {"pos": (0.5, 64.0, 0.5), "yaw": 0.0, "pitch": 0.0, "alive": True}
+        goal = GoalPacket(goal_type=int(GoalType.COMBAT), target_entity_id=zombie_id, target_item_id=sword_id)
+        act_far = teacher.act(obs_far, info, goal, self.vocab)
+        self.assertTrue(act_far.forward)
+        self.assertTrue(act_far.sprint)
+        self.assertFalse(act_far.attack_mine)
+
+        # Low health (< 0.60) with food present -> switch to food and use_place=True
+        obs_low = _make_obs(
+            self.air_id,
+            hotbar={2: (sword_id, 1.0), 4: (beef_id, 8.0)},
+            entities=[(zombie_id, 0.0, 0.0, 2.5, 1.0, 2.5)],
+            selected_slot=2,
+        )
+        obs_low.self_state[0] = 0.50
+        act_heal = teacher.act(obs_low, info, goal, self.vocab)
+        self.assertTrue(act_heal.use_place)
+        self.assertEqual(act_heal.hotbar_slot, 4)
 
     def test_physics_win_filter(self) -> None:
         steps = [
