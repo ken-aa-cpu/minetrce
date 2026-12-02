@@ -65,6 +65,10 @@
     - `redstone_power_door`（`redstone`）：avg `+21.91`、max `+27.80`、結果觸發 `7` 次（7/8 回合達成活塞伸出或紅石燈供電）
     - `hopper_sorter`（`redstone`）：avg `+14.97`、max `+26.67`、結果觸發 `5` 次（5/8 回合達成比較器鄰接漏斗）
   - 本機 RTX 4050 [`eval_master.py`](env/eval_master.py)（3 trials/task）實測：平均推論延遲 `25.0 ms`（~40.0 Hz）、`redstone_circuit` **`18.0`（max `20`）**、`redstone_piston_gate` **`17.33`（max `30`）**、`end_crystal_combat` 存活率 **`100%`**（`avg_attack_ticks=85.3`，`activity_survival=0.870`）、`mob_farm_retention`（`mechanics_farm=0.935`）、`house_wall_retention` `1.0`。
+- [x] **Phase 5D：100% 本機零 API RSI 資料飛輪（Cycle 1，`minetrce-flywheel-c1.pt`）**（[`env/local_teacher.py`](env/local_teacher.py) / [`train/rsi_flywheel.py`](train/rsi_flywheel.py) / [HF: kenaa/minetrce-foundation-v1](https://huggingface.co/kenaa/minetrce-foundation-v1)）
+  - 實作 `MistakeDetector`（15-tick 滑動視窗偵測 `spinning` / `stuck` / `whiffing`）與 `LocalRescueTeacher`（15×15×15 障礙跳躍＋`aim_delta` 鎖定），以 `minetrce-foundation-v1.pt`（Cycle 0）執行 24 回合 DAgger 採集＋本地物理驗證過濾（保留 `1,317` 步），並凍結知識頭進行 `bf16` 防遺忘重播微調（`4` epochs、`lr=1e-4`）。
+  - 純原生閉環評測（Teacher OFF，8 回合 / 4 任務）：Cycle 0 → Cycle 1 `native_win_rate` `0.625` → `0.625`（`real_chop_wood` **`0.0` → `1.0`**、`real_build_redstone` `1.0` → `1.0`、`real_mine_ore` `1.0` → `0.5`、`real_combat_survive` `0.5` → `0.0`）、`spin_rate` `0.0` → `0.0`、`stuck_rate` `0.625` → `1.0`、`avg_items_gained` `1.125` → `0.5`、`promoted=False`（知識頭 `prereq_item_acc=1.0`、`unk_dyaw_cos=1.0`）。
+  - 本機 RTX 4050 [`eval_master.py`](env/eval_master.py)（3 trials/task）：`avg_latency_ms=29.29 ms`、`end_crystal_combat` 存活率 **`1.0`**（`0.667` → `1.0`）、`redstone_circuit` `1.33`（max `2`）、`redstone_piston_gate` `3.0`（max `3`）。
 
 ---
 
