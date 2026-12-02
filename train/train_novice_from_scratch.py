@@ -6,7 +6,7 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -86,8 +86,13 @@ def compute_losses(
     batch: Dict[str, torch.Tensor],
     attack_weights: torch.Tensor,
     use_weights: torch.Tensor,
+    movement_pos_weight: Optional[torch.Tensor] = None,
 ) -> Tuple[torch.Tensor, Dict[str, float]]:
-    loss_move = F.binary_cross_entropy_with_logits(out["movement_logits"], batch["act_movement"])
+    loss_move = F.binary_cross_entropy_with_logits(
+        out["movement_logits"],
+        batch["act_movement"],
+        pos_weight=movement_pos_weight,
+    )
     loss_yaw = F.cross_entropy(out["dyaw_logits"].flatten(0, 1), batch["act_dyaw"].flatten())
     loss_pitch = F.cross_entropy(out["dpitch_logits"].flatten(0, 1), batch["act_dpitch"].flatten())
     loss_atk = F.cross_entropy(

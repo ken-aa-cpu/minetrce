@@ -1,0 +1,127 @@
+{
+  "cycle": 3,
+  "base_checkpoint": "minetrce-flywheel-c2.pt",
+  "new_checkpoint": "minetrce-flywheel-c3.pt",
+  "cycle0_pure_native": {
+    "native_win_rate": 0.5,
+    "spin_rate": 0.0,
+    "stuck_rate": 0.625,
+    "jump_rate": 0.1554,
+    "avg_items_gained": 2.375,
+    "total_episodes": 8,
+    "per_task": {
+      "real_chop_wood": {
+        "native_win_rate": 0.5,
+        "spin_rate": 0.0,
+        "stuck_rate": 0.0,
+        "jump_rate": 0.0833,
+        "avg_items_gained": 0.0
+      },
+      "real_mine_ore": {
+        "native_win_rate": 1.0,
+        "spin_rate": 0.0,
+        "stuck_rate": 1.0,
+        "jump_rate": 0.0,
+        "avg_items_gained": 0.5
+      },
+      "real_combat_survive": {
+        "native_win_rate": 0.0,
+        "spin_rate": 0.0,
+        "stuck_rate": 0.5,
+        "jump_rate": 0.0,
+        "avg_items_gained": 6.5
+      },
+      "real_build_redstone": {
+        "native_win_rate": 0.5,
+        "spin_rate": 0.0,
+        "stuck_rate": 1.0,
+        "jump_rate": 0.4778,
+        "avg_items_gained": 2.5
+      }
+    }
+  },
+  "cycle3_pure_native": {
+    "native_win_rate": 0.875,
+    "spin_rate": 0.0,
+    "stuck_rate": 0.625,
+    "jump_rate": 0.1686,
+    "avg_items_gained": 2.875,
+    "total_episodes": 8,
+    "per_task": {
+      "real_chop_wood": {
+        "native_win_rate": 1.0,
+        "spin_rate": 0.0,
+        "stuck_rate": 0.0,
+        "jump_rate": 0.4944,
+        "avg_items_gained": 0.0
+      },
+      "real_mine_ore": {
+        "native_win_rate": 1.0,
+        "spin_rate": 0.0,
+        "stuck_rate": 1.0,
+        "jump_rate": 0.0,
+        "avg_items_gained": 0.0
+      },
+      "real_combat_survive": {
+        "native_win_rate": 0.5,
+        "spin_rate": 0.0,
+        "stuck_rate": 0.5,
+        "jump_rate": 0.1618,
+        "avg_items_gained": 2.5
+      },
+      "real_build_redstone": {
+        "native_win_rate": 1.0,
+        "spin_rate": 0.0,
+        "stuck_rate": 1.0,
+        "jump_rate": 0.0167,
+        "avg_items_gained": 9.0
+      }
+    }
+  },
+  "dagger_rollout_win_rate": 0.7083,
+  "dagger_kept_steps": 1525,
+  "train_stats": {
+    "elapsed_s": 462.65,
+    "bf16": true,
+    "kl_coef": 0.1,
+    "lr": 5e-05,
+    "epochs": 3,
+    "frozen_knowledge_params": 8,
+    "dagger_steps": 1525,
+    "dagger_windows": 1205,
+    "dagger_effective_windows": 1205,
+    "replay_windows": 1807,
+    "replay_ratio": 0.5999,
+    "dagger_ratio": 0.4001,
+    "total_train_windows": 3012,
+    "epoch_losses": [
+      1.4752,
+      1.1557,
+      1.0264
+    ],
+    "epoch_kl_losses": [
+      0.7026,
+      0.9504,
+      1.0526
+    ],
+    "knowledge_eval": {
+      "think_mode_acc": 1.0,
+      "thought_chain_acc": 0.9689,
+      "ore_dir_acc": 0.8642,
+      "tool_tier_acc": 0.997,
+      "prereq_item_acc": 1.0,
+      "ore_y_mae_blocks": 14.2
+    },
+    "version_probes": {
+      "1.21.1_coal_ore_y": 89.2,
+      "1.21.1_diamond_ore_y": -40.1,
+      "1.16.5_coal_ore_y": 65.1,
+      "1.16.5_diamond_ore_y": 47.1
+    },
+    "semantic_zero_shot_probes": {
+      "unk_dyaw_cos": 1.0,
+      "unk_route_cos": 1.0
+    }
+  },
+  "promoted": true
+}

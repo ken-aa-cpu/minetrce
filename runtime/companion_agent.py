@@ -382,7 +382,7 @@ def run_companion_session(
                         flush_recordings()
                         log_event(f"[Record] Flushed {len(rec_buf['episode_id'])} live steps to {record_trajectories.name}")
 
-                if spectator is not None:
+                if spectator is not None and tick % 4 == 0:
                     ent_list = [
                         {
                             "dx": float(obs.entities[i, 1]),

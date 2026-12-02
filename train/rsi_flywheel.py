@@ -426,6 +426,8 @@ def run_episode(
     stuck_events = 0
     whiff_events = 0
     teacher_steps = 0
+    ep_steps = 0
+    jump_steps = 0
 
     for _ in range(max_ticks):
         if not info["alive"]:
@@ -448,6 +450,10 @@ def run_episode(
         else:
             action, _, _ = _predict_step(policy, history, obs, goal, device)
             is_teacher = False
+
+        ep_steps += 1
+        if action.jump:
+            jump_steps += 1
 
         if collect_dagger:
             steps.append(_step_to_record(ep_id, task_id, obs, goal, action, is_teacher))
@@ -518,6 +524,9 @@ def run_episode(
         "whiff_events": whiff_events,
         "teacher_steps": teacher_steps,
         "total_steps": len(steps),
+        "ep_steps": ep_steps,
+        "jump_steps": jump_steps,
+        "jump_rate": round(jump_steps / max(1, ep_steps), 4),
         "kept_steps": kept_steps,
     }
 
@@ -564,6 +573,7 @@ def evaluate_pure_native(
             "native_win_rate": round(float(np.mean([r["won"] for r in t_res])), 4),
             "spin_rate": round(float(np.mean([r["spin_triggered"] for r in t_res])), 4),
             "stuck_rate": round(float(np.mean([r["stuck_triggered"] for r in t_res])), 4),
+            "jump_rate": round(float(sum(r["jump_steps"] for r in t_res) / max(1, sum(r["ep_steps"] for r in t_res))), 4),
             "avg_items_gained": round(float(np.mean([r["items_gained"] for r in t_res])), 3),
         }
 
@@ -571,6 +581,7 @@ def evaluate_pure_native(
         "native_win_rate": round(float(np.mean([r["won"] for r in results])), 4),
         "spin_rate": round(float(np.mean([r["spin_triggered"] for r in results])), 4),
         "stuck_rate": round(float(np.mean([r["stuck_triggered"] for r in results])), 4),
+        "jump_rate": round(float(sum(r["jump_steps"] for r in results) / max(1, sum(r["ep_steps"] for r in results))), 4),
         "avg_items_gained": round(float(np.mean([r["items_gained"] for r in results])), 3),
         "total_episodes": len(results),
         "per_task": per_task,
@@ -659,6 +670,8 @@ def _finetune_cycle(
     atk_neg = float((dagger_arrays["act_attack"] == 0).sum())
     use_pos = float((dagger_arrays["act_use"] == 1).sum())
     use_neg = float((dagger_arrays["act_use"] == 0).sum())
+    move_pos = dagger_arrays["act_movement"].sum(axis=0).astype(np.float64)
+    move_neg = float(len(dagger_arrays["act_movement"])) - move_pos
 
     rng = np.random.default_rng(2026)
     replay_sets: List[Dataset] = []
@@ -675,6 +688,9 @@ def _finetune_cycle(
         atk_neg += float((r_arrays["act_attack"] == 0).sum())
         use_pos += float((r_arrays["act_use"] == 1).sum())
         use_neg += float((r_arrays["act_use"] == 0).sum())
+        r_move_pos = r_arrays["act_movement"].sum(axis=0).astype(np.float64)
+        move_pos += r_move_pos
+        move_neg += float(len(r_arrays["act_movement"])) - r_move_pos
 
     # Enforce balanced ~60% existing replay + ~40% new DAgger/verified-win windows
     train_sets: List[Dataset] = []
@@ -705,6 +721,12 @@ def _finetune_cycle(
 
     attack_weights = torch.tensor([1.0, min(6.0, max(1.0, atk_neg) / max(1.0, atk_pos))], device=device)
     use_weights = torch.tensor([1.0, min(8.0, max(1.0, use_neg) / max(1.0, use_pos))], device=device)
+    move_pos_weight = torch.tensor(
+        [min(6.0, max(1.0, float(move_neg[i]) / max(1.0, float(move_pos[i])))) for i in range(7)],
+        dtype=torch.float32,
+        device=device,
+    )
+    print(f"[Phase C] movement_pos_weight={[round(float(x), 2) for x in move_pos_weight.tolist()]}")
     train_ds = ConcatDataset(train_sets)
     train_loader = DataLoader(
         train_ds,
@@ -740,7 +762,13 @@ def _finetune_cycle(
             dev_batch = {k: v.to(device) for k, v in batch.items()}
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 out = policy(dev_batch)
-                loss, _ = compute_losses(out, dev_batch, attack_weights, use_weights)
+                loss, _ = compute_losses(
+                    out,
+                    dev_batch,
+                    attack_weights,
+                    use_weights,
+                    movement_pos_weight=move_pos_weight,
+                )
                 kl_val = 0.0
                 if ref_policy is not None and kl_coef > 0.0:
                     with torch.no_grad():
