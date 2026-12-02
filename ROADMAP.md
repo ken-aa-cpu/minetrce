@@ -42,7 +42,10 @@
 
 ---
 
-## Phase 5 — 長程自主閉環與 DAgger 自我進化
+## Phase 5 — 長程自主閉環與 DAgger 自我進化（進行中）
+- [x] **即時網頁觀戰儀表板＋長程自主閉環與 DAgger 紀錄器**（[`runtime/live_spectator.py`](runtime/live_spectator.py) / [`env/eval_long_horizon.py`](env/eval_long_horizon.py)）
+  - 支援 `http://127.0.0.1:8765` 即時顯示 `15×15` 體素切片、8 區塊雷達、4 專家 MoE 路由、System 1/2 思考鏈與 DAgger 卡關自動紀錄。
+  - 首輪真機閉環實測（450 Ticks）：依序打通 `Chop Wood` → `Wood/Stone Tools` → `Mine Ore` → `descend_diamond` 階段。
 - [ ] **端到端長程連貫驗收**：無人工介入下，從空手開局 → 砍樹做鎬 → 挖鐵 → 下探 Y=-58 挖鑽石 → **穩定全套鑽石裝** → 進地獄取烈焰棒 → 進終界擊殺終界龍。
 - [ ] **DAgger 反例補採與 PPO 強化**：針對實戰中卡關、瞄歪、掉坑的片段自動補採修正，提升長程穩定度。
 
