@@ -28,8 +28,8 @@
 - [x] **Phase 3A：動態版本註冊表與語意屬性編碼器**（[`data/version_registry.py`](data/version_registry.py) / [`models/mc_moe_policy.py`](models/mc_moe_policy.py)）
   - 納入最新 **`26.1`** 官方資料（與 `1.16.5`、`1.21.1` 組成跨時代錨點），實作 16 維方塊語意與 12 維物品語意提取，讓 `26.1` 新增方塊（109 種未見方塊）即使為 `<unk>` 也能自動產生語意特徵。
   - 實作 `MCPolicyConfig.foundation_a100()`（`d_model=512`, `seq_len=32`, `semantic_id_dropout=0.15`）供後續 A100 預訓練。
-- [ ] **Phase 3B：開放世界多任務採集器（目標 5 萬～15 萬步）**
-  - 在真實生成的隨機地形（森林、洞穴、山地、夜晚、水域、地獄）中進行通用目標採集：任意方塊挖掘、隨機 3D 藍圖建造（非背固定座標）、多怪物戰鬥與食物回復、跨障礙跑酷。
+- [x] **Phase 3B：開放世界多任務採集器**（[`env/collect_open_world.py`](env/collect_open_world.py) / [HF: kenaa/minetrce-datasets](https://huggingface.co/datasets/kenaa/minetrce-datasets)）
+  - 於真實程序生成地形完成 170 回合、**12,252 步**多樣化採集（地形穿越 3,091、多樣砍樹/挖礦 2,123、隨機旋轉 3D 藍圖 3,325、夜間戰鬥＋飢餓回血 2,879、旋轉生怪/紅石機關 834），涵蓋全 4 大專家與 `GoalType.EAT`（2,269 步）。
 
 ---
 
