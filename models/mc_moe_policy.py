@@ -25,6 +25,7 @@ from mc_ai.spec.observation_action_spec import (
     SELF_STATE_DIM,
     SkillExpert,
     THOUGHT_CHAIN_LEN,
+    UNK_TOKEN_ID,
     VOXEL_SIZE,
 )
 
@@ -57,6 +58,37 @@ class MCPolicyConfig:
     num_versions: int = 8
     num_plan_tokens: int = NUM_PLAN_TOKENS
     thought_chain_len: int = THOUGHT_CHAIN_LEN
+    use_semantic_tags: bool = False
+    block_semantic_dim: int = 16
+    item_semantic_dim: int = 12
+    semantic_id_dropout: float = 0.0
+
+    @classmethod
+    def foundation_a100(
+        cls,
+        block_vocab_size: int = 1200,
+        item_vocab_size: int = 1500,
+        entity_vocab_size: int = 200,
+        biome_vocab_size: int = 80,
+    ) -> "MCPolicyConfig":
+        """~60M–75M params Foundation Policy for Colab Pro A100 training with cross-version semantic tags."""
+        return cls(
+            block_vocab_size=block_vocab_size,
+            item_vocab_size=item_vocab_size,
+            entity_vocab_size=entity_vocab_size,
+            biome_vocab_size=biome_vocab_size,
+            d_model=512,
+            voxel_embed_dim=48,
+            n_heads=8,
+            n_temporal_layers=6,
+            n_moe_layers=3,
+            num_experts=4,
+            expert_ffn_mult=4,
+            top_k_experts=2,
+            max_seq_len=32,
+            use_semantic_tags=True,
+            semantic_id_dropout=0.15,
+        )
 
     @classmethod
     def novice_small(
@@ -86,12 +118,28 @@ class MCPolicyConfig:
 class Voxel3DEncoder(nn.Module):
     """Encodes a (B, 15, 15, 15) integer voxel grid into compact spatial patch tokens."""
 
-    def __init__(self, vocab_size: int, embed_dim: int, d_model: int) -> None:
+    def __init__(
+        self,
+        vocab_size: int,
+        embed_dim: int,
+        d_model: int,
+        use_semantic_tags: bool = False,
+        block_semantic_dim: int = 16,
+        semantic_id_dropout: float = 0.0,
+    ) -> None:
         super().__init__()
+        self.use_semantic_tags = use_semantic_tags
+        self.semantic_id_dropout = semantic_id_dropout
         self.block_embed = nn.Embedding(vocab_size, embed_dim, padding_idx=0)
+        if use_semantic_tags:
+            self.register_buffer(
+                "block_semantic_table",
+                torch.zeros(vocab_size, block_semantic_dim, dtype=torch.float32),
+            )
+        in_ch = embed_dim + (block_semantic_dim if use_semantic_tags else 0)
         self.stem = nn.Sequential(
             # 15x15x15 -> 8x8x8
-            nn.Conv3d(embed_dim, 96, kernel_size=3, stride=2, padding=1),
+            nn.Conv3d(in_ch, 96, kernel_size=3, stride=2, padding=1),
             nn.GroupNorm(8, 96),
             nn.GELU(),
             # 8x8x8 -> 4x4x4
@@ -106,10 +154,22 @@ class Voxel3DEncoder(nn.Module):
         self.pos_embed = nn.Parameter(torch.randn(1, 8, d_model) * 0.02)
         self.pool_proj = nn.Linear(d_model, d_model)
 
-    def forward(self, voxels: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self,
+        voxels: torch.Tensor,
+        voxel_semantics: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
         # voxels: (N, 15, 15, 15)
-        x = self.block_embed(voxels)  # (N, 15, 15, 15, E)
-        x = x.permute(0, 4, 1, 2, 3).contiguous()  # (N, E, D, H, W)
+        if self.use_semantic_tags:
+            sem = voxel_semantics if voxel_semantics is not None else self.block_semantic_table[voxels]
+            vox_ids = voxels
+            if self.training and self.semantic_id_dropout > 0.0:
+                drop_mask = (torch.rand_like(voxels, dtype=torch.float32) < self.semantic_id_dropout) & (voxels != 0)
+                vox_ids = torch.where(drop_mask, torch.full_like(voxels, UNK_TOKEN_ID), voxels)
+            emb = torch.cat([self.block_embed(vox_ids), sem], dim=-1)
+        else:
+            emb = self.block_embed(voxels)  # (N, 15, 15, 15, E)
+        x = emb.permute(0, 4, 1, 2, 3).contiguous()  # (N, C, D, H, W)
         x = self.stem(x)  # (N, d_model, 2, 2, 2)
         tokens = x.flatten(2).transpose(1, 2) + self.pos_embed  # (N, 8, d_model)
         return self.pool_proj(tokens.mean(dim=1))  # (N, d_model)
@@ -207,20 +267,40 @@ class StateGoalEncoder(nn.Module):
 
     def __init__(self, cfg: MCPolicyConfig) -> None:
         super().__init__()
+        self.use_semantic_tags = cfg.use_semantic_tags
+        self.semantic_id_dropout = cfg.semantic_id_dropout
         self.item_embed = nn.Embedding(cfg.item_vocab_size, 32, padding_idx=0)
         self.block_embed = nn.Embedding(cfg.block_vocab_size, 32, padding_idx=0)
         self.entity_embed = nn.Embedding(cfg.entity_vocab_size, 32, padding_idx=0)
         self.goal_type_embed = nn.Embedding(cfg.num_goal_types, 32)
         self.version_embed = nn.Embedding(cfg.num_versions, 16)
 
-        hotbar_in_dim = HOTBAR_SIZE * (32 + 1)
-        in_dim = SELF_STATE_DIM + hotbar_in_dim + (32 * 4 + 16 + 3)
+        if self.use_semantic_tags:
+            self.register_buffer(
+                "block_semantic_table",
+                torch.zeros(cfg.block_vocab_size, cfg.block_semantic_dim, dtype=torch.float32),
+            )
+            self.register_buffer(
+                "item_semantic_table",
+                torch.zeros(cfg.item_vocab_size, cfg.item_semantic_dim, dtype=torch.float32),
+            )
+
+        hb_sem_dim = cfg.item_semantic_dim if self.use_semantic_tags else 0
+        g_sem_dim = (cfg.item_semantic_dim + cfg.block_semantic_dim) if self.use_semantic_tags else 0
+        hotbar_in_dim = HOTBAR_SIZE * (32 + 1 + hb_sem_dim)
+        in_dim = SELF_STATE_DIM + hotbar_in_dim + (32 * 4 + 16 + 3 + g_sem_dim)
         self.proj = nn.Sequential(
             nn.Linear(in_dim, cfg.d_model),
             nn.LayerNorm(cfg.d_model),
             nn.GELU(),
             nn.Linear(cfg.d_model, cfg.d_model),
         )
+
+    def _maybe_dropout_ids(self, ids: torch.Tensor) -> torch.Tensor:
+        if self.training and self.semantic_id_dropout > 0.0:
+            drop_mask = (torch.rand_like(ids, dtype=torch.float32) < self.semantic_id_dropout) & (ids != 0)
+            return torch.where(drop_mask, torch.full_like(ids, UNK_TOKEN_ID), ids)
+        return ids
 
     def forward(
         self,
@@ -234,20 +314,38 @@ class StateGoalEncoder(nn.Module):
         goal_rel_xyz: torch.Tensor,
         mc_version_id: torch.Tensor,
     ) -> torch.Tensor:
-        hb_emb = self.item_embed(hotbar_items)  # (N, 9, 32)
-        hb_feat = torch.cat([hb_emb, hotbar_counts.unsqueeze(-1)], dim=-1).flatten(1)
-
-        g_feat = torch.cat(
-            [
+        if self.use_semantic_tags:
+            hb_sem = self.item_semantic_table[hotbar_items]
+            gi_sem = self.item_semantic_table[goal_target_item]
+            gb_sem = self.block_semantic_table[goal_target_block]
+            hb_ids = self._maybe_dropout_ids(hotbar_items)
+            gi_ids = self._maybe_dropout_ids(goal_target_item)
+            gb_ids = self._maybe_dropout_ids(goal_target_block)
+            hb_emb = self.item_embed(hb_ids)
+            hb_feat = torch.cat([hb_emb, hotbar_counts.unsqueeze(-1), hb_sem], dim=-1).flatten(1)
+            g_parts = [
+                self.goal_type_embed(goal_type),
+                self.item_embed(gi_ids),
+                gi_sem,
+                self.block_embed(gb_ids),
+                gb_sem,
+                self.entity_embed(goal_target_entity),
+                self.version_embed(mc_version_id),
+                goal_rel_xyz,
+            ]
+        else:
+            hb_emb = self.item_embed(hotbar_items)  # (N, 9, 32)
+            hb_feat = torch.cat([hb_emb, hotbar_counts.unsqueeze(-1)], dim=-1).flatten(1)
+            g_parts = [
                 self.goal_type_embed(goal_type),
                 self.item_embed(goal_target_item),
                 self.block_embed(goal_target_block),
                 self.entity_embed(goal_target_entity),
                 self.version_embed(mc_version_id),
                 goal_rel_xyz,
-            ],
-            dim=-1,
-        )
+            ]
+
+        g_feat = torch.cat(g_parts, dim=-1)
         return self.proj(torch.cat([self_state, hb_feat, g_feat], dim=-1))
 
 
@@ -363,7 +461,12 @@ class MCSkillMoEPolicy(nn.Module):
         self.cfg = cfg or MCPolicyConfig.novice_small()
 
         self.voxel_encoder = Voxel3DEncoder(
-            self.cfg.block_vocab_size, self.cfg.voxel_embed_dim, self.cfg.d_model
+            self.cfg.block_vocab_size,
+            self.cfg.voxel_embed_dim,
+            self.cfg.d_model,
+            use_semantic_tags=self.cfg.use_semantic_tags,
+            block_semantic_dim=self.cfg.block_semantic_dim,
+            semantic_id_dropout=self.cfg.semantic_id_dropout,
         )
         self.radar_encoder = Radar2DEncoder(
             self.cfg.block_vocab_size, self.cfg.biome_vocab_size, self.cfg.d_model
@@ -475,6 +578,18 @@ class MCSkillMoEPolicy(nn.Module):
             "backbone_params": total - expert_params,
         }
 
+    def load_semantic_tables(self, block_sem: Any, item_sem: Any) -> None:
+        """Load or hot-swap version-agnostic semantic tag tables into encoder buffers."""
+        if not self.cfg.use_semantic_tags:
+            return
+        b_tensor = torch.as_tensor(block_sem, dtype=torch.float32, device=self.voxel_encoder.block_semantic_table.device)
+        i_tensor = torch.as_tensor(item_sem, dtype=torch.float32, device=self.state_goal_encoder.item_semantic_table.device)
+        nb = min(b_tensor.shape[0], self.voxel_encoder.block_semantic_table.shape[0])
+        ni = min(i_tensor.shape[0], self.state_goal_encoder.item_semantic_table.shape[0])
+        self.voxel_encoder.block_semantic_table[:nb].copy_(b_tensor[:nb])
+        self.state_goal_encoder.block_semantic_table[:nb].copy_(b_tensor[:nb])
+        self.state_goal_encoder.item_semantic_table[:ni].copy_(i_tensor[:ni])
+
     def forward(self, batch: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
         """Accepts tensors of shape (B, T, ...) or (B, ...) which is promoted to T=1."""
         voxels = batch["voxels"]
@@ -492,7 +607,12 @@ class MCSkillMoEPolicy(nn.Module):
         flat_ent_feats = batch["entity_feats"].reshape(bsz * seq_len, -1, ENTITY_FEAT_DIM - 1)
         flat_ent_mask = batch["entity_mask"].reshape(bsz * seq_len, -1)
 
-        vox_feat = self.voxel_encoder(flat_voxels)
+        flat_vox_sem = (
+            batch["voxel_semantics"].reshape(bsz * seq_len, VOXEL_SIZE, VOXEL_SIZE, VOXEL_SIZE, -1)
+            if "voxel_semantics" in batch
+            else None
+        )
+        vox_feat = self.voxel_encoder(flat_voxels, voxel_semantics=flat_vox_sem)
         if "radar_blocks" in batch:
             radar_feat = self.radar_encoder(
                 batch["radar_height"].reshape(bsz * seq_len, RADAR_SIZE, RADAR_SIZE),
