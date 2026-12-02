@@ -1,0 +1,50 @@
+# Minetrce 長期開發計劃欄（Long-Term Roadmap）
+
+> **終極目標**：打造一個**真正理解原版 Minecraft 各版本機制**（`1.16.5` ～ `1.21.1+`）、具備高頻直覺操作（System 1）與深度規劃思考鏈（System 2），且不依賴外部 LLM 即可獨立生存、建造、生怪塔與紅石工程的原生 **Skill-MoE Embodied AI**。
+
+---
+
+## Phase 1 — 系統骨架與感知橋接（已完成）
+- [x] **統一觀測／目標／動作 Schema**（[`spec/observation_action_spec.py`](spec/observation_action_spec.py)）：`15×15×15` 3D 方塊網格、6 鄰面 Anti-Xray 表面遮罩、8 區塊地表雷達（`32×32` 涵蓋 ±128 格）、32 實體向量、`GoalPacket`、`PlanToken`。
+- [x] **無頭 Minecraft 1.21.1 Fabric + Carpet 橋接**（[`McAiBridgeMod.java`](env/bridge_mod/src/main/java/com/mcai/bridge/McAiBridgeMod.java)）：TCP JSON Lines 低延遲控制，支援 Tick 加速、自動重生與假人操作。
+- [x] **四專家 Skill-MoE 神經網路架構**（[`models/mc_moe_policy.py`](models/mc_moe_policy.py)）：`activity_survival`、`building`、`mechanics_farm`、`redstone`。
+
+---
+
+## Phase 2 — 三階專精原型驗證 / Vertical Slice POC（已完成）
+- [x] **新手版 `minetrce-novice-v1..v4`**（[HF: kenaa/minetrce-novice-v4](https://huggingface.co/kenaa/minetrce-novice-v4)）
+  - 完成從零訓練、Anti-Xray＋8 區塊雷達整合，並於 `v4` 內建 **零 LLM 原生跨版本知識頭**（`1.21.1` 鑽石 Y=`-57.0` vs `1.16.5` Y=`+9.4`）與 **4 步符號思考鏈（`PlanToken`）**。
+- [x] **老手版 `minetrce-veteran-v1`**（[HF: kenaa/minetrce-veteran-v1](https://huggingface.co/kenaa/minetrce-veteran-v1)）
+  - 凍結 `building`、激活 `mechanics_farm`，於本機 RTX 4050 完成地獄岩漿橋避險、生怪塔水渠與雙層牆保留實測（~48 Hz）。
+- [x] **大師版 `minetrce-master-v1`**（[HF: kenaa/minetrce-master-v1](https://huggingface.co/kenaa/minetrce-master-v1)）
+  - 激活第 4 專家 `redstone`（紅石線／火把／中繼器／活塞機關）與終界水晶實戰，同時保留 `Novice v4` 跨版本知識與 `Veteran v1` 生怪塔能力（~53 Hz）。
+- [x] **可選雙腦指揮官與防刷屏機制**（[HF: kenaa/minetrce-brain-4b-lora](https://huggingface.co/kenaa/minetrce-brain-4b-lora) / [`runtime/dual_brain_agent.py`](runtime/dual_brain_agent.py)）
+  - 實作後台靜默節流提醒（`BackgroundAlertThrottler`）與極簡 `GoalPacket`/`PlanToken` 符號通訊協議，將主導權交給動作模型。
+
+---
+
+## Phase 3 — 開放世界大規模資料引擎 & 全量跨版本知識擴容（下一步）
+> 擺脫固定平坦小關卡，讓模型在真實隨機世界學會**通用泛化能力**。
+- [ ] **開放世界多任務採集器（目標 5 萬～15 萬步）**
+  - 在真實生成的隨機地形（森林、洞穴、山地、夜晚、水域、地獄）中進行通用目標採集：任意方塊挖掘、隨機 3D 藍圖建造（非背固定座標）、多怪物戰鬥與食物回復、跨障礙跑酷。
+- [ ] **全量跨版本知識張量擴容（目標 5 萬+ 筆）**
+  - 涵蓋 `1.16.5`、`1.18.2`、`1.20.4`、`1.21.1` 全部方塊屬性、完整物品合成樹、熔煉規則、工具階級、生物特性與紅石邏輯。
+
+---
+
+## Phase 4 — A100 基礎模型預訓練（`minetrce-foundation-v1`, 65M–80M）
+- [ ] **放大模型容量**：於 **Colab Pro A100** 上訓練 `d_model=512`、`seq_len=32` 的基礎策略模型（推論端於本機 RTX 4050 維持 >25 Hz）。
+- [ ] **開放世界動作＋全量原生知識聯合預訓練**：同步強化空間感知、通用藍圖理解與跨版本規則湧現。
+- [ ] **三合一 Branch-Train-MiX 專家路由對齊**：凍結專精專家並對齊 4-way Router，完成全科綜合基準。
+
+---
+
+## Phase 5 — 長程自主閉環與 DAgger 自我進化
+- [ ] **端到端長程連貫驗收**：無人工介入下，從空手開局 → 砍樹做鎬 → 挖鐵 → 下探 Y=-58 挖鑽石 → **穩定全套鑽石裝** → 進地獄取烈焰棒 → 進終界擊殺終界龍。
+- [ ] **DAgger 反例補採與 PPO 強化**：針對實戰中卡關、瞄歪、掉坑的片段自動補採修正，提升長程穩定度。
+
+---
+
+## Phase 6 — 真機 Minecraft 陪玩與前沿實驗
+- [ ] **真機 `1.21.1` 多人伺服器陪玩模式**：原生 50 Hz 自主運行＋聊天室按需呼叫千問指揮官。
+- [ ] **AI-to-AI 腦波直連實驗（Latent Vector Projector）**：探索不經文字、直接以連續隱藏向量（Soft-Token）在千問與 `minetrce` 之間傳遞空間意圖與長程規劃。

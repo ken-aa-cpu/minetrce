@@ -25,6 +25,22 @@ def _run_hf(args: List[str], dry_run: bool = False) -> None:
 
 
 def _format_benchmark_table(eval_metrics: Dict[str, Any]) -> str:
+    if "redstone_circuit" in eval_metrics:
+        rc = eval_metrics["redstone_circuit"]
+        rp = eval_metrics["redstone_piston_gate"]
+        ec = eval_metrics["end_crystal_combat"]
+        mf = eval_metrics["mob_farm_retention"]
+        hw = eval_metrics["house_wall_retention"]
+        return f"""## Headless Minecraft 1.21.1 Master Benchmark Suite (`{eval_metrics.get("trials_per_task", 3)}` trials/task)
+
+| Task | Objective Metric | Primary Expert Routing |
+| :--- | :--- | :--- |
+| `redstone_circuit` | `avg_redstone_placed`: **{rc["avg_redstone_placed"]}** (max {rc["max_redstone_placed"]}/5) | `redstone` ({rc["avg_routing"]["redstone"]}) |
+| `redstone_piston_gate` | `avg_components_placed`: **{rp["avg_components_placed"]}** (max {rp["max_components_placed"]}/4) | `redstone` ({rp["avg_routing"]["redstone"]}) |
+| `end_crystal_combat` | `alive_rate`: **{ec["alive_rate"]}**, `avg_attack_ticks`: {ec["avg_attack_ticks"]} | `activity_survival` ({ec["avg_routing"]["activity_survival"]}) |
+| `mob_farm_retention` (frozen `mechanics_farm`) | `avg_cobble_placed`: **{mf["avg_cobble_placed"]}** (max {mf["max_cobble_placed"]}) | `mechanics_farm` ({mf["avg_routing"]["mechanics_farm"]}) |
+| `house_wall_retention` (frozen `building`) | `avg_planks_placed`: **{hw["avg_planks_placed"]}** (max {hw["max_planks_placed"]}) | `building` ({hw["avg_routing"]["building"]}) |
+"""
     if "nether_hazard" in eval_metrics:
         nh = eval_metrics["nether_hazard"]
         mf = eval_metrics["mob_farm_base"]
@@ -189,6 +205,7 @@ def stage_dataset_release(
         ("novice_v2", MC_AI_ROOT / "data" / "trajectories" / "novice_v2_dataset.npz"),
         ("novice_v3", MC_AI_ROOT / "data" / "trajectories" / "novice_v3_dataset.npz"),
         ("veteran_v1", MC_AI_ROOT / "data" / "trajectories" / "veteran_v1_dataset.npz"),
+        ("master_v1", MC_AI_ROOT / "data" / "trajectories" / "master_v1_dataset.npz"),
     ):
         if extra_path.is_file() and extra_sub != f"{stage}_{version}":
             d = stage_dir / "trajectories" / extra_sub
@@ -218,6 +235,7 @@ Official training datasets for the **minetrce** Minecraft AI project.
 - `trajectories/novice_v2/`: 100 multi-angle headless Minecraft `1.21.1` survival trajectories with true 3D voxel/entity grounding (no target coordinate cheat on `chop_tree`, `mine_ore`, `combat`).
 - `trajectories/novice_v3/`: 60 trajectories with 6-neighbor Anti-Xray surface occlusion + 8-chunk surface radar (`32x32`).
 - `trajectories/veteran_v1/`: 36 Veteran trajectories (`nether_hazard`, `mob_farm_base`, `house_wall_2layer`) with Anti-Xray + 8-chunk surface radar.
+- `trajectories/master_v1/`: 36 Master trajectories (`redstone_circuit`, `redstone_piston_gate`, `end_crystal_combat`) with Anti-Xray + 8-chunk surface radar.
 """
     (stage_dir / "README.md").write_text(dataset_card, encoding="utf-8")
     return stage_dir

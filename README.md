@@ -6,6 +6,7 @@
 ### Hugging Face Hub（正規化發布）
 
 - **Brain LoRA（高階知識＋思考鏈總指揮官）**：[kenaa/minetrce-brain-4b-lora](https://huggingface.co/kenaa/minetrce-brain-4b-lora)
+- **Model（大師模型 v1 — 激活 `redstone` 專家、保留 `mechanics_farm` 與跨版本知識）**：[kenaa/minetrce-master-v1](https://huggingface.co/kenaa/minetrce-master-v1)
 - **Model（新手模型 v4 — 零 LLM 原生跨版本知識＋內部自適應思考鏈）**：[kenaa/minetrce-novice-v4](https://huggingface.co/kenaa/minetrce-novice-v4)
 - **Model（老手模型 v1 — 漸進擴充 `mechanics_farm`、凍結 `building`）**：[kenaa/minetrce-veteran-v1](https://huggingface.co/kenaa/minetrce-veteran-v1)
 - **Model（新手模型 v3 — Anti-Xray 表面遮罩＋8 區塊雷達）**：[kenaa/minetrce-novice-v3](https://huggingface.co/kenaa/minetrce-novice-v3)
@@ -13,6 +14,7 @@
 - **Model（新手模型 v1）**：[kenaa/minetrce-novice-v1](https://huggingface.co/kenaa/minetrce-novice-v1)
 - **Dataset（知識庫＋軌跡資料集）**：[kenaa/minetrce-datasets](https://huggingface.co/datasets/kenaa/minetrce-datasets)
 - **GitHub 原始碼倉庫**：[ken-aa-cpu/minetrce](https://github.com/ken-aa-cpu/minetrce)
+- **長期開發計劃欄（Roadmap）**：[`ROADMAP.md`](ROADMAP.md)
 - **三階基準指標規格**：[`spec/minetrce_benchmarks.md`](spec/minetrce_benchmarks.md)
 - **一鍵發布腳本**：[`hub/publish_minetrce.py`](hub/publish_minetrce.py)
 
@@ -72,4 +74,8 @@
     - 自適應反射/思考判斷準確率 **`100%`**、4 步思考鏈準確率 **`99.63%`**、礦物挖掘方向 **`97.33%`**（Y 軸誤差 `4.31` 格）、工具階級 **`95.84%`**、前置合成 **`100%`**
     - 零 LLM 跨版本礦層探針：`1.21.1` 鑽石 Y=`-57.0` vs `1.16.5` 鑽石 Y=`+9.4`（煤炭 `97.3` vs `83.0`）
   - 無頭 `1.21.1` 實機基準（RTX 4050）：推論延遲 **`17.74 ms`**（~56 Hz），`mine_ore` **`1.67` 顆**、`combat` 擊殺/存活率 **`66.7%`**、`build_tofu_house` **`4.0` 塊**
-- [ ] **Milestone 5 — 大師版（Master：紅石電路＋終界龍）與真機 Minecraft 1.21.1 聊天陪玩整合**
+- [x] **Milestone 5 — 大師版（Master v1：`redstone` 專家＋終界水晶實戰）**
+  - 採集 [`env/collect_master_data.py`](env/collect_master_data.py)（36 回合 / 1,866 步：紅石電路與火把供電、中繼器活塞機關、終界水晶＋敵對生物戰鬥）
+  - 透過 [`train/train_master.py`](train/train_master.py) 繼承 `Novice v4` 原生知識頭與 `Veteran v1` 的 `mechanics_farm` 專家、激活第 4 專家 `redstone`（RTX 4050 BF16 耗時 `151.66s`）
+  - 實機 GPU 基準 [`env/eval_master.py`](env/eval_master.py)：單步推論延遲 **`18.92 ms`**（~53 Hz）；`redstone_circuit` 平均放置 **`4.67/5`** 塊（`redstone` 路由 **`0.786`**）、`redstone_piston_gate` **`1.33`** 塊（`0.554`）、保留 `mob_farm_retention` **`5.67`** 塊（`mechanics_farm` `0.598`）與 `house_wall_retention` **`2.0`** 塊
+- [ ] **Milestone 6+ — 開放世界大規模預訓練（A100 `minetrce-foundation-v1`）與真機陪玩整合**（詳見 [`ROADMAP.md`](ROADMAP.md)）
