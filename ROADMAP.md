@@ -47,8 +47,14 @@
   - 支援 `http://127.0.0.1:8765` 即時顯示 `15×15` 體素切片、8 區塊雷達、4 專家 MoE 路由、System 1/2 思考鏈與 DAgger 卡關自動紀錄。
   - 首輪真機閉環實測（450 Ticks）：依序打通 `Chop Wood` → `Wood/Stone Tools` → `Mine Ore` → `descend_diamond` 階段。
 - [x] **玩家歷程 5 時代知識課綱＋內在好奇心湧現式強化學習（Emergent PPO）**（[`spec/knowledge_curriculum.py`](spec/knowledge_curriculum.py) / [`train/ppo_emergent.py`](train/ppo_emergent.py)）
-  - 鎖定原版知識頭與其他專家，僅對生存專家＋路由器＋動作/價值頭（`6.33M` 參數）在無頭 1.21.1 真實地形以 `200 TPS` 進行 12 輪（`3,072` 步）無腳本線上試錯（`298.6s`）：發呆率 `idle_ratio` 從 **`0.47` 降至 `0.00`**，探索距離提升至 **`149.6m ~ 245.9m`**（單輪最多探索 `55` 個新 3D 格子、發現 `3` 種新物品）。
-- [ ] **Era 2～5 漸進開放驗收**：依序開放地底鐵/鑽石、地獄/終界、紅石實驗與生怪機制，結合長程閉環與 DAgger 自我進化。
+  - 鎖定原版知識頭，以 `200 TPS` 在無頭 1.21.1 真實地形完成 **Era 1 → Era 5** 漸進開放線上強化學習（`rl1.pt` → `rl5.pt`）：
+    - **Era 1 (`first_day_survival`, 12×256 步, 298.6s)**：解凍生存專家＋路由器＋動作/價值頭（`6.33M`），`idle_ratio` 從 `0.465` 降至 `0.004`，探索距離最高 `245.9m`（`55` 格、`3` 新物品）。
+    - **Era 2 (`caves_and_iron`, 8×256 步, 195.6s)**：加入石/煤/鐵/鑽石探索與 `Y<56` 深度獎勵，報酬提升至 `+8.20 ~ +15.49`（avg `+11.10`），發現 `4~7` 種物品、`idle_ratio` `0.023`。
+    - **Era 3 (`nether_and_end`, 8×256 步, 189.6s)**：夜間生成敵對生物與戰鬥生存獎勵，報酬 `+11.13 ~ +20.64`（avg `+14.50`），`49` 格、`228.9m`、`idle_ratio` `0.008`。
+    - **Era 4 (`redstone_discovery`, 8×256 步, 191.2s)**：同時解凍 `building / mechanics_farm / redstone` 全 4 專家（`25.23M`）並加入方塊放置／體素變化獎勵，報酬 `+10.16 ~ +29.30`（avg `+20.84`），最高 `65` 格、`8` 種物品。
+    - **Era 5 (`technical_mechanics`, 8×256 步, 221.7s)**：全專家協同技術機制探索，報酬達 `+11.78 ~ +49.48`（avg `+29.67`），最遠探索 `395.9m`、最高 `10` 種物品、`idle_ratio` 降至 `0.004`。
+- [x] **Era 2～5 漸進開放驗收（`minetrce-foundation-v1-rl5.pt`）**（[HF: kenaa/minetrce-foundation-v1](https://huggingface.co/kenaa/minetrce-foundation-v1)）
+  - 本機 RTX 4050 [`eval_master.py`](env/eval_master.py)（3 trials/task）實測：平均推論延遲 `32.89 ms`（~30.4 Hz）、**生怪塔水渠 `5.0/5` 滿分（`mechanics_farm=0.878`）**、**雙層房屋牆 `11.0/11` 滿分（`building=0.820`）**、**紅石活塞門 `3.33`（max `6`，`redstone=0.385`）**、**紅石電路 `2.33`（max `6`，`redstone=0.361`）**、終界戰鬥存活率 `100%`（`activity_survival=0.859`）。
 
 ---
 

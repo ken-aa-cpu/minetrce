@@ -107,6 +107,38 @@ def _eval_action_dist(
     return sampled, log_prob, entropy, vals
 
 
+def _setup_era_rollout(
+    env: HeadlessMCEnv,
+    era_id: int,
+    pos: Tuple[float, float, float],
+    rng: random.Random,
+) -> None:
+    if era_id == 2:
+        env.send_command("item replace entity ai_bot hotbar.0 with minecraft:stone_pickaxe 1")
+        env.send_command("item replace entity ai_bot hotbar.1 with minecraft:torch 16")
+        env.send_command("item replace entity ai_bot hotbar.2 with minecraft:cooked_beef 16")
+    elif era_id == 3:
+        env.send_command("time set 18000")
+        env.send_command("item replace entity ai_bot hotbar.0 with minecraft:iron_sword 1")
+        env.send_command("item replace entity ai_bot hotbar.1 with minecraft:iron_pickaxe 1")
+        env.send_command("item replace entity ai_bot hotbar.2 with minecraft:cooked_beef 16")
+        px, py, pz = pos
+        for _ in range(rng.choice([1, 2])):
+            mob = rng.choice(["zombie", "skeleton", "spider"])
+            ang_m = rng.uniform(0.0, 2.0 * math.pi)
+            dist_m = rng.uniform(5.0, 8.0)
+            mx = px + math.cos(ang_m) * dist_m
+            mz = pz + math.sin(ang_m) * dist_m
+            env.send_command(f"summon minecraft:{mob} {mx:.1f} {py + 1.0:.1f} {mz:.1f}")
+    elif era_id in (4, 5):
+        env.send_command("item replace entity ai_bot hotbar.0 with minecraft:redstone 64")
+        env.send_command("item replace entity ai_bot hotbar.1 with minecraft:redstone_torch 16")
+        env.send_command("item replace entity ai_bot hotbar.2 with minecraft:piston 16")
+        env.send_command("item replace entity ai_bot hotbar.3 with minecraft:cobblestone 64")
+        env.send_command("item replace entity ai_bot hotbar.4 with minecraft:hopper 16")
+        env.send_command("item replace entity ai_bot hotbar.5 with minecraft:chest 16")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Online Emergent PPO with Player-Journey Knowledge Curriculum.")
     parser.add_argument("--ckpt", type=Path, default=DEFAULT_CKPT)
@@ -136,9 +168,13 @@ def main() -> None:
     policy = load_policy(args.ckpt, device)
     policy.set_stage("master")
 
-    # Selective unfreezing: preserve knowledge heads & other experts, train survival + router + action/value heads
-    trainable_substrings = (
-        ".experts.0.",
+    # Selective unfreezing: preserve knowledge heads; unfreeze experts 1..3 in Era 4-5
+    expert_substrings = (
+        (".experts.0.", ".experts.1.", ".experts.2.", ".experts.3.")
+        if args.era >= 4
+        else (".experts.0.",)
+    )
+    trainable_substrings = expert_substrings + (
         ".router.",
         "movement_head.",
         "dyaw_head.",
@@ -166,8 +202,10 @@ def main() -> None:
         env.spawn()
         env.set_tick_rate(args.tick_rate)
         env.send_command("gamerule doDaylightCycle false")
-        env.send_command("time set 6000")
+        env.send_command("time set 18000" if args.era == 3 else "time set 6000")
         env.send_command("weather clear")
+        if args.era == 3:
+            env.send_command("difficulty normal")
 
         for r_idx in range(1, args.rollouts + 1):
             ang = rng.uniform(0.0, 2.0 * math.pi)
@@ -175,6 +213,8 @@ def main() -> None:
             rx, rz = int(round(math.cos(ang) * rad)), int(round(math.sin(ang) * rad))
             obs, info = env.reset(x=float(rx), y=120.0, z=float(rz), clear_inventory=True)
             env.send_command(f"spreadplayers {rx} {rz} 2 16 false ai_bot")
+            obs, info = env.step(ActionPacket())
+            _setup_era_rollout(env, args.era, info["pos"], rng)
             obs, info = env.step(ActionPacket())
             rewarder.reset_episode(info["pos"], obs)
 
@@ -188,10 +228,21 @@ def main() -> None:
 
             policy.eval()
             for _ in range(args.steps_per_rollout):
-                goal = GoalPacket(
-                    goal_type=int(GoalType.EXPLORE),
-                    preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
-                )
+                if args.era == 3:
+                    goal = GoalPacket(
+                        goal_type=int(GoalType.COMBAT),
+                        preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
+                    )
+                elif args.era >= 4:
+                    goal = GoalPacket(
+                        goal_type=int(GoalType.BUILD_BLUEPRINT),
+                        preferred_expert=-1,
+                    )
+                else:
+                    goal = GoalPacket(
+                        goal_type=int(GoalType.EXPLORE),
+                        preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
+                    )
                 seq_buf.append(observation_to_tensors(obs, goal))
                 seq_list = list(seq_buf)
                 while len(seq_list) < args.seq_len:

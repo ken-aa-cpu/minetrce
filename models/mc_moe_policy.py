@@ -439,14 +439,14 @@ class SkillMoEBlock(nn.Module):
         top_vals, top_idx = torch.topk(logits, k=k, dim=-1)
         top_weights = F.softmax(top_vals, dim=-1)  # (B, T, k)
 
-        dense_weights = torch.zeros_like(logits)
+        dense_weights = torch.zeros_like(logits, dtype=top_weights.dtype)
         dense_weights.scatter_(-1, top_idx, top_weights)
 
         moe_out = torch.zeros_like(h2)
         for e_idx, expert in enumerate(self.experts):
             if not bool(self.active_expert_mask[e_idx]):
                 continue
-            w = dense_weights[..., e_idx].unsqueeze(-1)
+            w = dense_weights[..., e_idx].unsqueeze(-1).to(h2.dtype)
             if (w > 0).any():
                 moe_out = moe_out + w * expert(h2)
 

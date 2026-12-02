@@ -1,0 +1,105 @@
+{
+  "era": 5,
+  "era_name": "technical_mechanics",
+  "elapsed_s": 221.71,
+  "rollouts": 8,
+  "steps_per_rollout": 256,
+  "history": [
+    {
+      "rollout": 1,
+      "mean_reward": 0.1092,
+      "total_reward": 27.95,
+      "unique_cells": 43,
+      "distance": 395.89,
+      "unique_items": 9,
+      "idle_ratio": 0.008,
+      "p_loss": 0.0994,
+      "v_loss": 2.9091,
+      "entropy": 8.054
+    },
+    {
+      "rollout": 2,
+      "mean_reward": 0.1203,
+      "total_reward": 30.79,
+      "unique_cells": 48,
+      "distance": 219.83,
+      "unique_items": 7,
+      "idle_ratio": 0.027,
+      "p_loss": 0.2594,
+      "v_loss": 2.2068,
+      "entropy": 8.125
+    },
+    {
+      "rollout": 3,
+      "mean_reward": 0.1271,
+      "total_reward": 32.55,
+      "unique_cells": 31,
+      "distance": 175.01,
+      "unique_items": 8,
+      "idle_ratio": 0.051,
+      "p_loss": 0.0654,
+      "v_loss": 2.1919,
+      "entropy": 9.03
+    },
+    {
+      "rollout": 4,
+      "mean_reward": 0.046,
+      "total_reward": 11.78,
+      "unique_cells": 3,
+      "distance": 41.3,
+      "unique_items": 7,
+      "idle_ratio": 0.027,
+      "p_loss": 0.0854,
+      "v_loss": 2.7331,
+      "entropy": 9.016
+    },
+    {
+      "rollout": 5,
+      "mean_reward": 0.1546,
+      "total_reward": 39.58,
+      "unique_cells": 35,
+      "distance": 303.01,
+      "unique_items": 6,
+      "idle_ratio": 0.004,
+      "p_loss": 0.0917,
+      "v_loss": 3.9902,
+      "entropy": 9.164
+    },
+    {
+      "rollout": 6,
+      "mean_reward": 0.0701,
+      "total_reward": 17.95,
+      "unique_cells": 34,
+      "distance": 144.77,
+      "unique_items": 7,
+      "idle_ratio": 0.066,
+      "p_loss": 0.1887,
+      "v_loss": 4.1002,
+      "entropy": 7.915
+    },
+    {
+      "rollout": 7,
+      "mean_reward": 0.1933,
+      "total_reward": 49.48,
+      "unique_cells": 38,
+      "distance": 216.37,
+      "unique_items": 10,
+      "idle_ratio": 0.0,
+      "p_loss": 0.1864,
+      "v_loss": 2.5598,
+      "entropy": 8.438
+    },
+    {
+      "rollout": 8,
+      "mean_reward": 0.1064,
+      "total_reward": 27.25,
+      "unique_cells": 39,
+      "distance": 188.16,
+      "unique_items": 7,
+      "idle_ratio": 0.004,
+      "p_loss": 0.1683,
+      "v_loss": 2.8635,
+      "entropy": 8.523
+    }
+  ]
+}
