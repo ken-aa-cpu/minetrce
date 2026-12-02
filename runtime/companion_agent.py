@@ -1,4 +1,4 @@
-"""Human-AI Multiplayer Companion & Social Reaction System for minetrce."""
+"""Human-AI Multiplayer Companion & Pure Autonomous Runtime for minetrce."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import argparse
 import json
 import math
 import random
-import time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,6 +27,8 @@ from mc_ai.spec.observation_action_spec import (
     MAX_ENTITIES,
     ObservationPacket,
     SkillExpert,
+    encode_action,
+    observation_to_tensors,
 )
 
 MC_AI_ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +46,8 @@ class SocialDecision:
 
 
 class SocialReactionController:
-    """Controls how minetrce reacts to human players (Creative observer filtering, greetings, gifts, protection)."""
+    """Minimal player-aware controller: Creative/Spectator players are hidden by the Bridge Mod;
+    Survival players are never interrupted unless explicit web commands or hostile defense trigger."""
 
     def __init__(self, vocab: Dict[str, Any]) -> None:
         self.blocks = vocab["blocks"]["token_to_id"]
@@ -54,14 +56,10 @@ class SocialReactionController:
         self.id_to_block = {int(v): str(k) for k, v in self.blocks.items()}
 
         self.player_id = int(self.entities.get("player", 130))
-        self.item_ent_id = int(self.entities.get("item", 60))
         self.log_ids = [self.blocks[k] for k in ("oak_log", "birch_log", "spruce_log", "dark_oak_log") if k in self.blocks]
         self.ore_ids = [self.blocks[k] for k in ("diamond_ore", "iron_ore", "coal_ore", "stone") if k in self.blocks]
 
         self.mode: str = "auto"
-        self._greeting_until_tick: int = -1
-        self._last_greet_tick: int = -10_000
-        self._last_gift_tick: int = -10_000
         self._explore_ang: float = 0.7
 
     def set_mode(self, mode: str, text: str = "") -> str:
@@ -84,11 +82,10 @@ class SocialReactionController:
             self.mode = m
         return self.mode
 
-    def _find_players_and_items(
+    def _find_players_and_hostiles(
         self, obs: ObservationPacket
-    ) -> Tuple[List[np.ndarray], List[np.ndarray], List[np.ndarray]]:
+    ) -> Tuple[List[np.ndarray], List[np.ndarray]]:
         players: List[np.ndarray] = []
-        items: List[np.ndarray] = []
         hostiles: List[np.ndarray] = []
         for i in range(MAX_ENTITIES):
             if not obs.entity_mask[i]:
@@ -97,14 +94,11 @@ class SocialReactionController:
             eid = int(row[0])
             if eid == self.player_id:
                 players.append(row)
-            elif eid == self.item_ent_id:
-                items.append(row)
             elif float(row[10]) > 0.5:
                 hostiles.append(row)
         players.sort(key=lambda e: float(e[11]))
-        items.sort(key=lambda e: float(e[11]))
         hostiles.sort(key=lambda e: float(e[11]))
-        return players, items, hostiles
+        return players, hostiles
 
     def apply_safety_guard(
         self,
@@ -112,7 +106,7 @@ class SocialReactionController:
         obs: ObservationPacket,
         info: Dict[str, Any],
     ) -> ActionPacket:
-        """Prevent accidental melee/mining hits when a human player is directly in front of the bot."""
+        """Prevent accidental melee/mining hits when a Survival player is directly in front of the bot."""
         if not action.attack_mine:
             return action
         yaw = float(info.get("yaw", 0.0))
@@ -144,23 +138,14 @@ class SocialReactionController:
         return action
 
     def step(self, obs: ObservationPacket, info: Dict[str, Any], tick: int) -> SocialDecision:
+        del tick
         pos = info["pos"]
         yaw = float(info.get("yaw", 0.0))
         pitch = float(info.get("pitch", 0.0))
-        players, dropped_items, hostiles = self._find_players_and_items(obs)
-
+        players, hostiles = self._find_players_and_hostiles(obs)
         nearest_player = players[0] if players else None
-        grounded_player = None
-        observer_present = False
-        if nearest_player is not None:
-            p_dy = float(nearest_player[2])
-            p_dist = float(nearest_player[11])
-            if p_dy > 2.8 or p_dist > 10.0:
-                observer_present = True
-            elif p_dist <= 8.0 and abs(p_dy) <= 2.5:
-                grounded_player = nearest_player
 
-        # 1. Hostile protection takes priority over social idle
+        # 1. Hostile protection takes priority
         if hostiles and float(hostiles[0][11]) <= 8.0:
             tgt = hostiles[0]
             goal = GoalPacket(
@@ -171,74 +156,7 @@ class SocialReactionController:
             )
             return SocialDecision("protecting", goal, f"PROTECT (dist={float(tgt[11]):.1f})")
 
-        # 2. Grounded player encounter -> friendly eye contact + crouch greeting (throttled)
-        chat_cmds: List[str] = []
-        if grounded_player is not None:
-            if tick <= self._greeting_until_tick:
-                aim_xyz = (
-                    pos[0] + float(grounded_player[1]),
-                    pos[1] + float(grounded_player[2]) + 1.62,
-                    pos[2] + float(grounded_player[3]),
-                )
-                dyaw, dpitch = aim_delta(pos, yaw, pitch, aim_xyz)
-                goal = GoalPacket(
-                    goal_type=int(GoalType.GO_TO),
-                    target_entity_id=self.player_id,
-                    target_rel_xyz=(float(grounded_player[1]), float(grounded_player[2]), float(grounded_player[3])),
-                    preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
-                )
-                return SocialDecision(
-                    "greeting",
-                    goal,
-                    "GREETING PLAYER",
-                    override_action=ActionPacket(sneak=(tick % 4) < 2, dyaw=dyaw, dpitch=dpitch),
-                )
-            if (tick - self._last_greet_tick) >= 300:
-                self._last_greet_tick = tick
-                self._greeting_until_tick = tick + 25
-                chat_cmds.append("say Hi! I'm minetrce. Need help chopping, mining, or exploring?")
-                aim_xyz = (
-                    pos[0] + float(grounded_player[1]),
-                    pos[1] + float(grounded_player[2]) + 1.62,
-                    pos[2] + float(grounded_player[3]),
-                )
-                dyaw, dpitch = aim_delta(pos, yaw, pitch, aim_xyz)
-                goal = GoalPacket(
-                    goal_type=int(GoalType.GO_TO),
-                    target_entity_id=self.player_id,
-                    target_rel_xyz=(float(grounded_player[1]), float(grounded_player[2]), float(grounded_player[3])),
-                    preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
-                )
-                return SocialDecision(
-                    "greeting",
-                    goal,
-                    "GREETING PLAYER",
-                    override_action=ActionPacket(sneak=True, dyaw=dyaw, dpitch=dpitch),
-                    chat_commands=chat_cmds,
-                )
-
-            # 3. Dropped item gift near grounded player
-            if dropped_items and float(dropped_items[0][11]) <= 5.0:
-                itm = dropped_items[0]
-                if (tick - self._last_gift_tick) >= 200:
-                    self._last_gift_tick = tick
-                    chat_cmds.append("say Thanks for the item!")
-                aim_xyz = (pos[0] + float(itm[1]), pos[1] + float(itm[2]) + 0.2, pos[2] + float(itm[3]))
-                dyaw, dpitch = aim_delta(pos, yaw, pitch, aim_xyz)
-                goal = GoalPacket(
-                    goal_type=int(GoalType.GO_TO),
-                    target_rel_xyz=(float(itm[1]), float(itm[2]), float(itm[3])),
-                    preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
-                )
-                return SocialDecision(
-                    "picking_gift",
-                    goal,
-                    "PICKING GIFT ITEM",
-                    override_action=ActionPacket(forward=float(itm[11]) > 0.8, dyaw=dyaw, dpitch=dpitch),
-                    chat_commands=chat_cmds,
-                )
-
-        # 4. Explicit Companion Modes
+        # 2. Explicit Companion Modes from Web Panel
         if self.mode == "stay":
             goal = GoalPacket(goal_type=int(GoalType.SURVIVE), preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL))
             return SocialDecision("staying", goal, "STAYING", override_action=ActionPacket())
@@ -254,7 +172,12 @@ class SocialReactionController:
             )
             if dist <= 3.0:
                 dyaw, dpitch = aim_delta(pos, yaw, pitch, (pos[0] + dx, pos[1] + dy + 1.5, pos[2] + dz))
-                return SocialDecision("following", goal, f"FOLLOW (close {dist:.1f}m)", override_action=ActionPacket(dyaw=dyaw, dpitch=dpitch))
+                return SocialDecision(
+                    "following",
+                    goal,
+                    f"FOLLOW (close {dist:.1f}m)",
+                    override_action=ActionPacket(dyaw=dyaw, dpitch=dpitch),
+                )
             return SocialDecision("following", goal, f"FOLLOW (dist={dist:.1f}m)")
 
         if self.mode == "chop":
@@ -303,8 +226,8 @@ class SocialReactionController:
             )
             return SocialDecision("commanded", goal, "BUILD (blueprint)")
 
-        # 5. Autonomous default (creative/distant observers are cleanly ignored!)
-        social_state = "observer_ignored" if observer_present else "autonomous"
+        # 3. Pure autonomous mode (no social interruptions!)
+        social_state = "survival_player_near" if nearest_player is not None else "autonomous"
         for lid in self.log_ids:
             hit = find_nearest_voxel(obs.voxels, lid, pos)
             if hit is not None:
@@ -330,6 +253,9 @@ def run_companion_session(
     spectator_port: int = 8765,
     tick_rate: int = 20,
     max_ticks: int = 0,
+    op_players: Optional[List[str]] = None,
+    record_trajectories: Optional[Path] = None,
+    flush_every: int = 400,
 ) -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     vocab = json.loads(vocab_path.read_text(encoding="utf-8"))
@@ -354,6 +280,26 @@ def run_companion_session(
 
     rng = random.Random(2026)
     history: Deque[Dict[str, np.ndarray]] = deque(maxlen=seq_len)
+    op_list = [p.strip() for p in (op_players or []) if p.strip()]
+    op_refreshed_on_join = False
+
+    rec_buf: Dict[str, List[np.ndarray]] = {
+        k: []
+        for k in (
+            "episode_id", "task_id", "voxels", "radar_height", "radar_blocks", "radar_biomes",
+            "entity_types", "entity_feats", "entity_mask", "self_state", "hotbar_items",
+            "hotbar_counts", "inv_summary_ids", "inv_summary_counts", "goal_type",
+            "goal_target_item", "goal_target_block", "goal_target_entity", "goal_rel_xyz",
+            "mc_version_id", "preferred_expert", "act_movement", "act_dyaw", "act_dpitch",
+            "act_attack", "act_use", "act_hotbar",
+        )
+    }
+
+    def flush_recordings() -> None:
+        if record_trajectories is None or not rec_buf["episode_id"]:
+            return
+        record_trajectories.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(record_trajectories, **{k: np.stack(v, axis=0) for k, v in rec_buf.items()})
 
     try:
         with HeadlessMCEnv(port=25599, bot_name="ai_bot", startup_timeout_s=150.0) as env:
@@ -362,6 +308,9 @@ def run_companion_session(
             env.send_command("gamerule doDaylightCycle false")
             env.send_command("time set 6000")
             env.send_command("weather clear")
+            for pname in op_list:
+                env.send_command(f"op {pname}")
+                log_event(f"[OP] Granted operator to {pname}")
 
             rx, rz = rng.randint(110, 220), rng.randint(110, 220)
             obs, info = env.reset(x=float(rx), y=120.0, z=float(rz), clear_inventory=True)
@@ -388,10 +337,6 @@ def run_companion_session(
                         log_event(f"[Tick {tick}] Command -> mode={new_mode}")
 
                 decision = social.step(obs, info, tick)
-                for c in decision.chat_commands:
-                    env.send_command(c)
-                    log_event(f"[Tick {tick}] Chat: {c}")
-
                 if decision.override_action is not None:
                     act = decision.override_action
                     rw = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
@@ -401,6 +346,41 @@ def run_companion_session(
                     act, rw, lat_ms, telem = _predict_with_telemetry(policy, history, obs, decision.goal, device)
 
                 act = social.apply_safety_guard(act, obs, info)
+
+                if op_list and not op_refreshed_on_join:
+                    has_player = any(
+                        obs.entity_mask[i] and int(obs.entities[i, 0]) == social.player_id
+                        for i in range(MAX_ENTITIES)
+                    )
+                    if has_player:
+                        for pname in op_list:
+                            env.send_command(f"op {pname}")
+                        op_refreshed_on_join = True
+                        log_event(f"[OP] Refreshed OP on player join: {', '.join(op_list)}")
+
+                if record_trajectories is not None:
+                    t_obs = observation_to_tensors(obs, decision.goal)
+                    enc = encode_action(act)
+                    is_social = decision.social_state not in ("autonomous",)
+                    rec_buf["episode_id"].append(np.int64(0))
+                    rec_buf["task_id"].append(np.int64(101 if is_social else 100))
+                    for k in (
+                        "voxels", "radar_height", "radar_blocks", "radar_biomes",
+                        "entity_types", "entity_feats", "entity_mask", "self_state",
+                        "hotbar_items", "hotbar_counts", "inv_summary_ids", "inv_summary_counts",
+                        "goal_type", "goal_target_item", "goal_target_block",
+                        "goal_target_entity", "goal_rel_xyz", "mc_version_id", "preferred_expert",
+                    ):
+                        rec_buf[k].append(t_obs[k])
+                    rec_buf["act_movement"].append(enc["movement"])
+                    rec_buf["act_dyaw"].append(np.int64(enc["dyaw_idx"]))
+                    rec_buf["act_dpitch"].append(np.int64(enc["dpitch_idx"]))
+                    rec_buf["act_attack"].append(np.int64(enc["attack_mine"]))
+                    rec_buf["act_use"].append(np.int64(enc["use_place"]))
+                    rec_buf["act_hotbar"].append(np.int64(enc["hotbar_slot_idx"]))
+                    if flush_every > 0 and tick % flush_every == 0:
+                        flush_recordings()
+                        log_event(f"[Record] Flushed {len(rec_buf['episode_id'])} live steps to {record_trajectories.name}")
 
                 if spectator is not None:
                     ent_list = [
@@ -430,7 +410,7 @@ def run_companion_session(
                         "thought_chain": telem["thought_chain"],
                         "pred_ore_y": telem["pred_ore_y"],
                         "goal_text": decision.goal_text,
-                        "milestones": {"Mode": True, f"Social: {decision.social_state}": True},
+                        "milestones": {"Mode": True, f"State: {decision.social_state}": True},
                         "routing": {name: round(float(rw[idx]), 3) for idx, name in enumerate(EXPERT_NAMES)},
                         "health": float(obs.self_state[0]),
                         "food": float(obs.self_state[1]),
@@ -451,6 +431,7 @@ def run_companion_session(
 
                 obs, info = env.step(act)
     finally:
+        flush_recordings()
         if spectator is not None:
             spectator.stop()
 
@@ -462,6 +443,9 @@ def main() -> None:
     parser.add_argument("--spectator-port", type=int, default=8765)
     parser.add_argument("--tick-rate", type=int, default=20)
     parser.add_argument("--max-ticks", type=int, default=0, help="0 = run continuously until Ctrl+C")
+    parser.add_argument("--op-players", nargs="*", default=[])
+    parser.add_argument("--record-trajectories", type=Path, default=None)
+    parser.add_argument("--flush-every", type=int, default=400)
     args = parser.parse_args()
     run_companion_session(
         ckpt_path=args.ckpt,
@@ -469,6 +453,9 @@ def main() -> None:
         spectator_port=args.spectator_port,
         tick_rate=args.tick_rate,
         max_ticks=args.max_ticks,
+        op_players=args.op_players,
+        record_trajectories=args.record_trajectories,
+        flush_every=args.flush_every,
     )
 
 

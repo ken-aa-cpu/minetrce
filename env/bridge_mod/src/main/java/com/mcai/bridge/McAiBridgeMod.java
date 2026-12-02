@@ -465,7 +465,15 @@ public class McAiBridgeMod implements ModInitializer {
 
         // 2. Nearest 32 entities within 32 blocks
         AABB box = bot.getBoundingBox().inflate(32.0);
-        List<Entity> nearby = level.getEntities(bot, box, e -> e != bot && e.isAlive());
+        List<Entity> nearby = level.getEntities(bot, box, e -> {
+            if (e == bot || !e.isAlive()) {
+                return false;
+            }
+            if (e instanceof ServerPlayer sp && (sp.isCreative() || sp.isSpectator())) {
+                return false;
+            }
+            return true;
+        });
         nearby.sort(Comparator.comparingDouble(e -> e.distanceToSqr(bot)));
 
         JsonArray entitiesArr = new JsonArray();

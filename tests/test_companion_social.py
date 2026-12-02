@@ -1,4 +1,4 @@
-"""Unit tests for Human-AI Companion social reactions, safety guard, and command channel."""
+"""Unit tests for Human-AI Companion pure-autonomous mode, safety guard, and command channel."""
 
 from __future__ import annotations
 
@@ -60,44 +60,35 @@ class TestCompanionSocial(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.vocab = json.loads(VOCAB_PATH.read_text(encoding="utf-8"))
         cls.player_id = int(cls.vocab["entities"]["token_to_id"]["player"])
+        cls.zombie_id = int(cls.vocab["entities"]["token_to_id"]["zombie"])
 
-    def test_flying_creative_observer_is_ignored(self) -> None:
+    def test_autonomous_mode_has_no_social_interruption(self) -> None:
         ctrl = SocialReactionController(self.vocab)
-        # Player hovering 5 blocks above in Creative mode
-        obs = _make_obs([(self.player_id, 2.0, 5.0, 2.0, 0.0, 5.7)])
+        # Even when a Survival player is nearby, auto mode does not interrupt decisions or spam chat
+        obs = _make_obs([(self.player_id, 0.0, 0.0, 4.0, 0.0, 4.0)])
         info = {"pos": (0.0, 64.0, 0.0), "yaw": 0.0, "pitch": 0.0}
-        dec = ctrl.step(obs, info, tick=10)
-        self.assertEqual(dec.social_state, "observer_ignored")
+        dec = ctrl.step(obs, info, tick=50)
+        self.assertEqual(dec.social_state, "survival_player_near")
         self.assertEqual(dec.chat_commands, [])
         self.assertIsNone(dec.override_action)
 
-    def test_grounded_player_triggers_crouch_greeting_without_spam(self) -> None:
+    def test_hostile_triggers_protecting(self) -> None:
         ctrl = SocialReactionController(self.vocab)
-        obs = _make_obs([(self.player_id, 0.0, 0.0, 4.0, 0.0, 4.0)])
+        obs = _make_obs([(self.zombie_id, 2.0, 0.0, 3.0, 1.0, 3.6)])
         info = {"pos": (0.0, 64.0, 0.0), "yaw": 0.0, "pitch": 0.0}
-
-        dec1 = ctrl.step(obs, info, tick=50)
-        self.assertEqual(dec1.social_state, "greeting")
-        self.assertIsNotNone(dec1.override_action)
-        self.assertTrue(dec1.override_action.sneak)
-        self.assertEqual(len(dec1.chat_commands), 1)
-
-        # Subsequent tick should continue greeting crouch without re-sending chat
-        dec2 = ctrl.step(obs, info, tick=51)
-        self.assertEqual(dec2.social_state, "greeting")
-        self.assertEqual(dec2.chat_commands, [])
+        dec = ctrl.step(obs, info, tick=10)
+        self.assertEqual(dec.social_state, "protecting")
+        self.assertEqual(dec.goal.goal_type, int(GoalType.COMBAT))
 
     def test_anti_friendly_fire_guard(self) -> None:
         ctrl = SocialReactionController(self.vocab)
         obs = _make_obs([(self.player_id, 0.0, 0.0, 2.5, 0.0, 2.5)])
         raw_atk = ActionPacket(forward=True, attack_mine=True)
 
-        # Facing player (yaw=0 -> +Z) => attack_mine forced False
         safe_act = ctrl.apply_safety_guard(raw_atk, obs, {"yaw": 0.0})
         self.assertFalse(safe_act.attack_mine)
         self.assertTrue(safe_act.forward)
 
-        # Facing away (yaw=120) => attack_mine preserved
         away_act = ctrl.apply_safety_guard(raw_atk, obs, {"yaw": 120.0})
         self.assertTrue(away_act.attack_mine)
 
