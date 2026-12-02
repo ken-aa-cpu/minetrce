@@ -51,6 +51,7 @@
 
 ---
 
-## Phase 6 — 真機 Minecraft 陪玩與前沿實驗
-- [ ] **真機 `1.21.1` 多人伺服器陪玩模式**：原生 50 Hz 自主運行＋聊天室按需呼叫千問指揮官。
+## Phase 6 — 真機 Minecraft 陪玩與前沿實驗（進行中）
+- [x] **真機 `1.21.1` 多人伺服器人機陪玩與社交反應系統**（[`runtime/companion_agent.py`](runtime/companion_agent.py) / [`runtime/live_spectator.py`](runtime/live_spectator.py)）
+  - 支援高空創造模式觀察者自動過濾（`observer_ignored`，不打擾 AI 自主生存）、落地靠近時眼神注視＋蹲起打招呼（防刷屏冷卻）、丟物品撿取感謝、主動護主與防誤傷保護（`apply_safety_guard`），並支援網頁即時切換 `Auto / Follow / Chop / Mine / Build / Stay`。
 - [ ] **AI-to-AI 腦波直連實驗（Latent Vector Projector）**：探索不經文字、直接以連續隱藏向量（Soft-Token）在千問與 `minetrce` 之間傳遞空間意圖與長程規劃。

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 _HTML_PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -151,6 +151,29 @@ _HTML_PAGE = """<!DOCTYPE html>
     padding: 8px;
     line-height: 1.5;
   }
+  .cmd-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .cmd-btn {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0d1117;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .cmd-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cmd-btn.active { background: #1f6feb44; border-color: var(--accent); color: #fff; }
+  .cmd-input {
+    flex: 1;
+    min-width: 140px;
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #090c10;
+    color: var(--text);
+  }
 </style>
 </head>
 <body>
@@ -187,6 +210,20 @@ _HTML_PAGE = """<!DOCTYPE html>
   </div>
 
   <div>
+    <div class="card">
+      <h3>Companion Mode & Social State <span id="socialStateBadge" class="badge">autonomous</span></h3>
+      <div class="cmd-row">
+        <button class="cmd-btn" onclick="sendCmd('auto')">Auto</button>
+        <button class="cmd-btn" onclick="sendCmd('follow')">Follow</button>
+        <button class="cmd-btn" onclick="sendCmd('chop')">Chop</button>
+        <button class="cmd-btn" onclick="sendCmd('mine')">Mine</button>
+        <button class="cmd-btn" onclick="sendCmd('build')">Build</button>
+        <button class="cmd-btn" onclick="sendCmd('stay')">Stay</button>
+        <input id="cmdText" class="cmd-input" placeholder="Optional note or mode..." onkeydown="if(event.key==='Enter') sendTextCmd();" />
+        <button class="cmd-btn" onclick="sendTextCmd()">Send</button>
+      </div>
+    </div>
+
     <div class="card">
       <h3>Long-Horizon Milestones</h3>
       <div id="milestones" class="milestones"></div>
@@ -316,6 +353,9 @@ async function poll() {
     if (!s || s.tick === undefined) return;
 
     document.getElementById('stageBadge').textContent = s.stage || 'running';
+    if (s.social_state) {
+      document.getElementById('socialStateBadge').textContent = s.social_state;
+    }
     const tb = document.getElementById('thinkBadge');
     tb.textContent = s.think_mode ? 'System 2 (Think)' : 'System 1 (Reflex)';
     tb.className = s.think_mode ? 'badge think' : 'badge ok';
@@ -398,6 +438,24 @@ async function poll() {
   } catch (err) {}
 }
 
+async function sendCmd(mode, text = '') {
+  try {
+    await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, text }),
+    });
+  } catch (err) {}
+}
+
+function sendTextCmd() {
+  const el = document.getElementById('cmdText');
+  const txt = (el.value || '').trim();
+  if (!txt) return;
+  el.value = '';
+  sendCmd('', txt);
+}
+
 setInterval(poll, 150);
 poll();
 </script>
@@ -414,12 +472,23 @@ class LiveSpectatorServer:
         self.port = int(port)
         self._lock = threading.Lock()
         self._state: Dict[str, Any] = {"stage": "initializing", "tick": 0, "events": []}
+        self._commands: List[Dict[str, Any]] = []
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
     def update(self, state: Dict[str, Any]) -> None:
         with self._lock:
             self._state = state
+
+    def push_command(self, cmd: Dict[str, Any]) -> None:
+        with self._lock:
+            self._commands.append(cmd)
+
+    def pop_commands(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            out = list(self._commands)
+            self._commands.clear()
+            return out
 
     def get_state_json(self) -> bytes:
         with self._lock:
@@ -443,6 +512,25 @@ class LiveSpectatorServer:
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.end_headers()
                     self.wfile.write(body)
+
+            def do_POST(self) -> None:
+                if self.path.startswith("/api/command"):
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(max(0, length))
+                    try:
+                        cmd = json.loads(raw.decode("utf-8")) if raw else {}
+                        if isinstance(cmd, dict):
+                            parent.push_command(cmd)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(b'{"ok":true}')
+                    except Exception:
+                        self.send_response(400)
+                        self.end_headers()
+                else:
+                    self.send_response(404)
+                    self.end_headers()
 
             def log_message(self, format: str, *args: Any) -> None:
                 return
