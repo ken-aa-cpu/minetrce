@@ -427,6 +427,7 @@ def run_episode(
     whiff_events = 0
     teacher_steps = 0
     ep_steps = 0
+    back_steps = 0
     jump_steps = 0
 
     for _ in range(max_ticks):
@@ -452,6 +453,8 @@ def run_episode(
             is_teacher = False
 
         ep_steps += 1
+        if action.back:
+            back_steps += 1
         if action.jump:
             jump_steps += 1
 
@@ -525,7 +528,9 @@ def run_episode(
         "teacher_steps": teacher_steps,
         "total_steps": len(steps),
         "ep_steps": ep_steps,
+        "back_steps": back_steps,
         "jump_steps": jump_steps,
+        "back_rate": round(back_steps / max(1, ep_steps), 4),
         "jump_rate": round(jump_steps / max(1, ep_steps), 4),
         "kept_steps": kept_steps,
     }
@@ -573,6 +578,7 @@ def evaluate_pure_native(
             "native_win_rate": round(float(np.mean([r["won"] for r in t_res])), 4),
             "spin_rate": round(float(np.mean([r["spin_triggered"] for r in t_res])), 4),
             "stuck_rate": round(float(np.mean([r["stuck_triggered"] for r in t_res])), 4),
+            "back_rate": round(float(sum(r["back_steps"] for r in t_res) / max(1, sum(r["ep_steps"] for r in t_res))), 4),
             "jump_rate": round(float(sum(r["jump_steps"] for r in t_res) / max(1, sum(r["ep_steps"] for r in t_res))), 4),
             "avg_items_gained": round(float(np.mean([r["items_gained"] for r in t_res])), 3),
         }
@@ -581,6 +587,7 @@ def evaluate_pure_native(
         "native_win_rate": round(float(np.mean([r["won"] for r in results])), 4),
         "spin_rate": round(float(np.mean([r["spin_triggered"] for r in results])), 4),
         "stuck_rate": round(float(np.mean([r["stuck_triggered"] for r in results])), 4),
+        "back_rate": round(float(sum(r["back_steps"] for r in results) / max(1, sum(r["ep_steps"] for r in results))), 4),
         "jump_rate": round(float(sum(r["jump_steps"] for r in results) / max(1, sum(r["ep_steps"] for r in results))), 4),
         "avg_items_gained": round(float(np.mean([r["items_gained"] for r in results])), 3),
         "total_episodes": len(results),
@@ -722,7 +729,7 @@ def _finetune_cycle(
     attack_weights = torch.tensor([1.0, min(6.0, max(1.0, atk_neg) / max(1.0, atk_pos))], device=device)
     use_weights = torch.tensor([1.0, min(8.0, max(1.0, use_neg) / max(1.0, use_pos))], device=device)
     move_pos_weight = torch.tensor(
-        [min(6.0, max(1.0, float(move_neg[i]) / max(1.0, float(move_pos[i])))) for i in range(7)],
+        [1.2, 1.0, 1.0, 1.0, 3.5, 1.0, 1.5],
         dtype=torch.float32,
         device=device,
     )

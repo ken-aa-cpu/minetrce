@@ -58,9 +58,46 @@ class SocialReactionController:
         self.player_id = int(self.entities.get("player", 130))
         self.log_ids = [self.blocks[k] for k in ("oak_log", "birch_log", "spruce_log", "dark_oak_log") if k in self.blocks]
         self.ore_ids = [self.blocks[k] for k in ("diamond_ore", "iron_ore", "coal_ore", "stone") if k in self.blocks]
+        self.food_item_ids = {
+            int(self.items[k])
+            for k in ("cooked_beef", "bread", "cooked_porkchop", "apple", "baked_potato")
+            if k in self.items
+        }
+        self.wood_item_ids = {
+            int(self.items[k])
+            for k in ("oak_log", "birch_log", "spruce_log", "dark_oak_log", "oak_planks", "stick")
+            if k in self.items
+        }
+        self.stone_iron_item_ids = {
+            int(self.items[k])
+            for k in ("cobblestone", "raw_iron", "iron_ingot", "coal", "stone_pickaxe", "iron_pickaxe")
+            if k in self.items
+        }
 
         self.mode: str = "auto"
         self._explore_ang: float = 0.7
+
+    @staticmethod
+    def _has_hotbar_item(obs: ObservationPacket, item_ids: set[int]) -> bool:
+        if not item_ids:
+            return False
+        for i in range(len(obs.hotbar_items)):
+            if int(obs.hotbar_items[i]) in item_ids and float(obs.hotbar_counts[i]) > 0.0:
+                return True
+        return False
+
+    @staticmethod
+    def _count_inventory_items(obs: ObservationPacket, item_ids: set[int]) -> int:
+        if not item_ids:
+            return 0
+        total = 0
+        for i in range(len(obs.hotbar_items)):
+            if int(obs.hotbar_items[i]) in item_ids:
+                total += int(round(float(obs.hotbar_counts[i])))
+        for i in range(len(obs.inv_summary_ids)):
+            if int(obs.inv_summary_ids[i]) in item_ids:
+                total += int(round(float(obs.inv_summary_counts[i])))
+        return total
 
     def set_mode(self, mode: str, text: str = "") -> str:
         m = mode.strip().lower()
@@ -226,25 +263,49 @@ class SocialReactionController:
             )
             return SocialDecision("commanded", goal, "BUILD (blueprint)")
 
-        # 3. Pure autonomous mode (no social interruptions!)
+        # 3. Pure autonomous mode (survival progression: eat -> chop_wood -> mine_stone_iron -> survive_explore)
         social_state = "survival_player_near" if nearest_player is not None else "autonomous"
-        for lid in self.log_ids:
-            hit = find_nearest_voxel(obs.voxels, lid, pos)
-            if hit is not None:
-                goal = GoalPacket(
-                    goal_type=int(GoalType.CHOP_TREE),
-                    target_block_id=lid,
-                    target_rel_xyz=(hit[0] - pos[0], hit[1] - pos[1], hit[2] - pos[2]),
-                    preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
-                )
-                return SocialDecision(social_state, goal, f"AUTO: CHOP ({self.id_to_block.get(lid, 'log')})")
+        health = float(obs.self_state[0])
+        if health < 0.55 and self._has_hotbar_item(obs, self.food_item_ids):
+            goal = GoalPacket(
+                goal_type=int(GoalType.EAT),
+                preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
+            )
+            return SocialDecision(social_state, goal, f"AUTO: EAT (hp={health:.2f})")
+
+        wood_count = self._count_inventory_items(obs, self.wood_item_ids)
+        stone_iron_count = self._count_inventory_items(obs, self.stone_iron_item_ids)
+
+        if wood_count < 4:
+            for lid in self.log_ids:
+                hit = find_nearest_voxel(obs.voxels, lid, pos)
+                if hit is not None:
+                    goal = GoalPacket(
+                        goal_type=int(GoalType.CHOP_TREE),
+                        target_block_id=lid,
+                        target_rel_xyz=(hit[0] - pos[0], hit[1] - pos[1], hit[2] - pos[2]),
+                        preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
+                    )
+                    return SocialDecision(social_state, goal, f"AUTO: chop_wood ({self.id_to_block.get(lid, 'log')})")
+
+        if stone_iron_count < 8:
+            for oid in self.ore_ids:
+                hit = find_nearest_voxel(obs.voxels, oid, pos)
+                if hit is not None:
+                    goal = GoalPacket(
+                        goal_type=int(GoalType.MINE_ORE),
+                        target_block_id=oid,
+                        target_rel_xyz=(hit[0] - pos[0], hit[1] - pos[1], hit[2] - pos[2]),
+                        preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
+                    )
+                    return SocialDecision(social_state, goal, f"AUTO: mine_stone_iron ({self.id_to_block.get(oid, 'ore')})")
 
         goal = GoalPacket(
             goal_type=int(GoalType.GO_TO),
             target_rel_xyz=(math.cos(self._explore_ang) * 16.0, 0.0, math.sin(self._explore_ang) * 16.0),
             preferred_expert=int(SkillExpert.ACTIVITY_SURVIVAL),
         )
-        return SocialDecision(social_state, goal, "AUTO: EXPLORE")
+        return SocialDecision(social_state, goal, "AUTO: survive_explore")
 
 
 def run_companion_session(

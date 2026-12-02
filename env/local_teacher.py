@@ -246,12 +246,11 @@ class LocalRescueTeacher:
                 )
             return ActionPacket(forward=True, jump=should_jump, dyaw=15.0, hotbar_slot=hb_cmd)
 
-        # 2. Combat: eat if health < 0.60 (or low food) and food present, else lock onto nearest hostile
+        # 2. Combat: eat only if health < 0.55 and food present, else aggressively engage nearest hostile
         if gtype == int(GoalType.COMBAT):
             health = float(obs.self_state[0])
-            food = float(obs.self_state[1])
             food_slot = self._find_hotbar_slot(obs, self.food_ids)
-            if (health < 0.60 or food < 0.6) and food_slot >= 0:
+            if health < 0.55 and food_slot >= 0:
                 return ActionPacket(
                     back=True,
                     jump=in_water,
@@ -274,10 +273,12 @@ class LocalRescueTeacher:
                 aim_xyz = (pos[0] + edx, pos[1] + edy + 0.9, pos[2] + edz)
                 dyaw, dpitch = aim_delta(pos, yaw, pitch, aim_xyz)
                 aligned = abs(dyaw) <= 18.0
+                blocked = should_jump or has_tall
                 return ActionPacket(
-                    forward=True,
-                    sprint=(dist > 3.5),
-                    jump=should_jump,
+                    forward=(dist > 2.0),
+                    back=False,
+                    sprint=(dist > 3.2),
+                    jump=(blocked or (dist < 3.2 and aligned)),
                     dyaw=dyaw,
                     dpitch=dpitch,
                     attack_mine=(dist <= 3.6 and aligned),

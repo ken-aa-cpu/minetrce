@@ -1,0 +1,58 @@
+{
+  "benchmark": "minetrce-master-suite-v1",
+  "checkpoint": "minetrce-flywheel-c4.pt",
+  "trials_per_task": 3,
+  "avg_latency_ms": 31.41,
+  "redstone_circuit": {
+    "avg_redstone_placed": 2.33,
+    "max_redstone_placed": 3,
+    "avg_routing": {
+      "activity_survival": 0.013,
+      "building": 0.013,
+      "mechanics_farm": 0.003,
+      "redstone": 0.971
+    }
+  },
+  "redstone_piston_gate": {
+    "avg_components_placed": 15.33,
+    "max_components_placed": 26,
+    "avg_routing": {
+      "activity_survival": 0.032,
+      "building": 0.005,
+      "mechanics_farm": 0.002,
+      "redstone": 0.961
+    }
+  },
+  "end_crystal_combat": {
+    "crystal_destroyed_rate": 0.333,
+    "mob_killed_rate": 0.333,
+    "alive_rate": 1.0,
+    "avg_attack_ticks": 71.7,
+    "avg_routing": {
+      "activity_survival": 0.987,
+      "building": 0.007,
+      "mechanics_farm": 0.002,
+      "redstone": 0.004
+    }
+  },
+  "mob_farm_retention": {
+    "avg_cobble_placed": 3.0,
+    "max_cobble_placed": 3,
+    "avg_routing": {
+      "activity_survival": 0.001,
+      "building": 0.006,
+      "mechanics_farm": 0.927,
+      "redstone": 0.066
+    }
+  },
+  "house_wall_retention": {
+    "avg_planks_placed": 0.0,
+    "max_planks_placed": 0,
+    "avg_routing": {
+      "activity_survival": 0.005,
+      "building": 0.972,
+      "mechanics_farm": 0.001,
+      "redstone": 0.022
+    }
+  }
+}
