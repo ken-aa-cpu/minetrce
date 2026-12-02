@@ -33,10 +33,12 @@
 
 ---
 
-## Phase 4 — A100 基礎模型預訓練（`minetrce-foundation-v1`, 65M–80M）
-- [ ] **放大模型容量**：於 **Colab Pro A100** 上訓練 `d_model=512`、`seq_len=32` 的基礎策略模型（推論端於本機 RTX 4050 維持 >25 Hz）。
-- [ ] **開放世界動作＋全量原生知識聯合預訓練**：同步強化空間感知、通用藍圖理解與跨版本規則湧現。
-- [ ] **三合一 Branch-Train-MiX 專家路由對齊**：凍結專精專家並對齊 4-way Router，完成全科綜合基準。
+## Phase 4 — 基礎通用模型預訓練（`minetrce-foundation-v1`, 56.77M，已完成）
+- [x] **放大模型容量與開放世界聯合預訓練**（[HF: kenaa/minetrce-foundation-v1](https://huggingface.co/kenaa/minetrce-foundation-v1)）
+  - 因 Colab Pro 發生全區 GPU 配發異常（`colabtools#6299`），改於本機 **RTX 4050 (`bf16`)** 完成 `15` Epochs 聯合預訓練（`d_model=512`、`seq_len=32`、`23,326` 步軌跡＋原版跨版本知識＋語意表與 `semantic_id_dropout=0.15`），`best_traj_val_loss=0.9772`、`thought_chain_acc=0.9969`、`ore_y_mae_blocks=6.14`。
+- [x] **跨版本零樣本語意穩定與本機實機基準**
+  - 已知方塊遮蔽為 `<unk>`＋語意向量時，`unk_dyaw_cos=1.0`、`unk_route_cos=1.0`。
+  - 本機 RTX 4050 無頭實機閉環基準（[`eval_master.py`](env/eval_master.py)）：平均推論延遲 **`30.61 ms`（~32.7 Hz）**，紅石活塞門 `2.67`（max `4`，`redstone=0.818`）、生怪塔 `3.33`（max `5`，`mechanics_farm=0.915`）、終界戰鬥 `activity_survival=0.984`。
 
 ---
 

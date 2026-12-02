@@ -163,6 +163,7 @@ def probe_semantic_zero_shot(policy: MCSkillMoEPolicy, vocab: Dict[str, dict], d
 def load_trajectory_datasets(
     paths: Sequence[Path],
     seq_len: int,
+    stride: int = 2,
     seed: int = 2026,
 ) -> Tuple[ConcatDataset, ConcatDataset, torch.Tensor, torch.Tensor, Dict[str, int]]:
     rng = np.random.default_rng(seed)
@@ -188,8 +189,8 @@ def load_trajectory_datasets(
         val_eps = set(eps[:val_cnt])
         train_eps = set(eps[val_cnt:]) if len(eps) > val_cnt else set(eps)
 
-        train_sets.append(FoundationSequenceDataset(arrays, train_eps, seq_len=seq_len, stride=2))
-        val_sets.append(FoundationSequenceDataset(arrays, val_eps, seq_len=seq_len, stride=4))
+        train_sets.append(FoundationSequenceDataset(arrays, train_eps, seq_len=seq_len, stride=stride))
+        val_sets.append(FoundationSequenceDataset(arrays, val_eps, seq_len=seq_len, stride=max(4, stride)))
 
     atk_w = torch.tensor([1.0, min(6.0, max(1.0, atk_neg) / max(1.0, atk_pos))])
     use_w = torch.tensor([1.0, min(8.0, max(1.0, use_neg) / max(1.0, use_pos))])
@@ -222,7 +223,9 @@ def main() -> None:
     parser.add_argument("--vocab", type=Path, default=MC_AI_ROOT / "data" / "processed" / "vocab_1_21_1.json")
     parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--k-batch-size", type=int, default=64)
     parser.add_argument("--seq-len", type=int, default=32)
+    parser.add_argument("--stride", type=int, default=2)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--knowledge-weight", type=float, default=0.8)
     parser.add_argument("--grad-accum-steps", type=int, default=1)
@@ -276,7 +279,7 @@ def main() -> None:
         raise FileNotFoundError(f"No valid trajectory files found in {args.traj_data}")
 
     t_train_ds, t_val_ds, atk_w, use_w, per_file_steps = load_trajectory_datasets(
-        traj_paths, seq_len=args.seq_len, seed=2026
+        traj_paths, seq_len=args.seq_len, stride=args.stride, seed=2026
     )
     attack_weights = atk_w.to(device)
     use_weights = use_w.to(device)
@@ -294,10 +297,11 @@ def main() -> None:
         f"val_windows={len(t_val_ds)}, knowledge_train={len(k_train_ds)}"
     )
 
-    t_train_loader = DataLoader(t_train_ds, batch_size=args.batch_size, shuffle=True, drop_last=False)
-    t_val_loader = DataLoader(t_val_ds, batch_size=args.batch_size, shuffle=False, drop_last=False)
-    k_train_loader = DataLoader(k_train_ds, batch_size=64, shuffle=True, drop_last=False)
-    k_val_loader = DataLoader(k_val_ds, batch_size=64, shuffle=False, drop_last=False)
+    pin_mem = device.type == "cuda"
+    t_train_loader = DataLoader(t_train_ds, batch_size=args.batch_size, shuffle=True, drop_last=False, pin_memory=pin_mem)
+    t_val_loader = DataLoader(t_val_ds, batch_size=args.batch_size, shuffle=False, drop_last=False, pin_memory=pin_mem)
+    k_train_loader = DataLoader(k_train_ds, batch_size=args.k_batch_size, shuffle=True, drop_last=False, pin_memory=pin_mem)
+    k_val_loader = DataLoader(k_val_ds, batch_size=64, shuffle=False, drop_last=False, pin_memory=pin_mem)
 
     optimizer = torch.optim.AdamW(
         [p for p in policy.parameters() if p.requires_grad],
@@ -321,6 +325,7 @@ def main() -> None:
     t0 = time.perf_counter()
 
     for epoch in range(1, args.epochs + 1):
+        ep_t0 = time.perf_counter()
         policy.train()
         k_iter = iter(k_train_loader)
         tr_t_loss = 0.0
@@ -414,9 +419,10 @@ def main() -> None:
                 args.out,
             )
 
-        if epoch == 1 or epoch % 5 == 0 or epoch == args.epochs:
+        if epoch <= 2 or epoch % 3 == 0 or epoch == args.epochs:
+            ep_s = time.perf_counter() - ep_t0
             print(
-                f"[Epoch {epoch:02d}/{args.epochs}] traj_tr={tr_t_loss / max(1, steps):.3f} "
+                f"[Epoch {epoch:02d}/{args.epochs}] ({ep_s:.1f}s) traj_tr={tr_t_loss / max(1, steps):.3f} "
                 f"traj_val={avg_val_t:.3f} k_tr={tr_k_loss / max(1, steps):.3f} "
                 f"chain={k_eval['thought_chain_acc']:.3f} oreY_mae={k_eval['ore_y_mae_blocks']:.2f}"
             )

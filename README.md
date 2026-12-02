@@ -5,6 +5,7 @@
 
 ### Hugging Face Hub（正規化發布）
 
+- **Foundation（基礎通用模型 v1 — 56.77M, `d_model=512`, `seq_len=32`, 跨版本語意標籤＋開放世界＋全 4 專家）**：[kenaa/minetrce-foundation-v1](https://huggingface.co/kenaa/minetrce-foundation-v1)
 - **Brain LoRA（高階知識＋思考鏈總指揮官）**：[kenaa/minetrce-brain-4b-lora](https://huggingface.co/kenaa/minetrce-brain-4b-lora)
 - **Model（大師模型 v1 — 激活 `redstone` 專家、保留 `mechanics_farm` 與跨版本知識）**：[kenaa/minetrce-master-v1](https://huggingface.co/kenaa/minetrce-master-v1)
 - **Model（新手模型 v4 — 零 LLM 原生跨版本知識＋內部自適應思考鏈）**：[kenaa/minetrce-novice-v4](https://huggingface.co/kenaa/minetrce-novice-v4)
