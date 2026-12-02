@@ -46,8 +46,9 @@
 - [x] **即時網頁觀戰儀表板＋長程自主閉環與 DAgger 紀錄器**（[`runtime/live_spectator.py`](runtime/live_spectator.py) / [`env/eval_long_horizon.py`](env/eval_long_horizon.py)）
   - 支援 `http://127.0.0.1:8765` 即時顯示 `15×15` 體素切片、8 區塊雷達、4 專家 MoE 路由、System 1/2 思考鏈與 DAgger 卡關自動紀錄。
   - 首輪真機閉環實測（450 Ticks）：依序打通 `Chop Wood` → `Wood/Stone Tools` → `Mine Ore` → `descend_diamond` 階段。
-- [ ] **端到端長程連貫驗收**：無人工介入下，從空手開局 → 砍樹做鎬 → 挖鐵 → 下探 Y=-58 挖鑽石 → **穩定全套鑽石裝** → 進地獄取烈焰棒 → 進終界擊殺終界龍。
-- [ ] **DAgger 反例補採與 PPO 強化**：針對實戰中卡關、瞄歪、掉坑的片段自動補採修正，提升長程穩定度。
+- [x] **玩家歷程 5 時代知識課綱＋內在好奇心湧現式強化學習（Emergent PPO）**（[`spec/knowledge_curriculum.py`](spec/knowledge_curriculum.py) / [`train/ppo_emergent.py`](train/ppo_emergent.py)）
+  - 鎖定原版知識頭與其他專家，僅對生存專家＋路由器＋動作/價值頭（`6.33M` 參數）在無頭 1.21.1 真實地形以 `200 TPS` 進行 12 輪（`3,072` 步）無腳本線上試錯（`298.6s`）：發呆率 `idle_ratio` 從 **`0.47` 降至 `0.00`**，探索距離提升至 **`149.6m ~ 245.9m`**（單輪最多探索 `55` 個新 3D 格子、發現 `3` 種新物品）。
+- [ ] **Era 2～5 漸進開放驗收**：依序開放地底鐵/鑽石、地獄/終界、紅石實驗與生怪機制，結合長程閉環與 DAgger 自我進化。
 
 ---
 
