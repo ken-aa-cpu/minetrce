@@ -18,9 +18,13 @@ from mc_ai.spec.observation_action_spec import (
     NUM_DYAW_BINS,
     NUM_HOTBAR_ACTIONS,
     NUM_MOVEMENT_FLAGS,
+    NUM_ORE_DIRS,
+    NUM_PLAN_TOKENS,
+    NUM_TOOL_TIERS,
     RADAR_SIZE,
     SELF_STATE_DIM,
     SkillExpert,
+    THOUGHT_CHAIN_LEN,
     VOXEL_SIZE,
 )
 
@@ -51,6 +55,8 @@ class MCPolicyConfig:
     goal_bias_weight: float = 2.0
     num_goal_types: int = 12
     num_versions: int = 8
+    num_plan_tokens: int = NUM_PLAN_TOKENS
+    thought_chain_len: int = THOUGHT_CHAIN_LEN
 
     @classmethod
     def novice_small(
@@ -393,7 +399,21 @@ class MCSkillMoEPolicy(nn.Module):
         )
         self.out_norm = nn.LayerNorm(self.cfg.d_model)
 
-        # Multi-head action decoders
+        # Native Adaptive Internal Thought Chain (System 1 reflex vs System 2 symbolic PlanTokens)
+        self.think_mode_head = nn.Linear(self.cfg.d_model, 2)  # 0=reflex, 1=think
+        self.thought_chain_head = nn.Linear(
+            self.cfg.d_model, self.cfg.thought_chain_len * self.cfg.num_plan_tokens
+        )
+        self.thought_embed = nn.Embedding(self.cfg.num_plan_tokens, self.cfg.d_model)
+        self.thought_proj = nn.Linear(self.cfg.d_model, self.cfg.d_model)
+
+        # Native MC Knowledge Heads (zero LLM dependency)
+        self.ore_target_y_head = nn.Linear(self.cfg.d_model, 1)
+        self.ore_dir_head = nn.Linear(self.cfg.d_model, NUM_ORE_DIRS)
+        self.tool_tier_head = nn.Linear(self.cfg.d_model, NUM_TOOL_TIERS)
+        self.prereq_item_head = nn.Linear(self.cfg.d_model, self.cfg.item_vocab_size)
+
+        # Multi-head action decoders (conditioned by adaptive thought gate)
         self.movement_head = nn.Linear(self.cfg.d_model, NUM_MOVEMENT_FLAGS)
         self.dyaw_head = nn.Linear(self.cfg.d_model, NUM_DYAW_BINS)
         self.dpitch_head = nn.Linear(self.cfg.d_model, NUM_DPITCH_BINS)
@@ -515,15 +535,33 @@ class MCSkillMoEPolicy(nn.Module):
             routing_weights_list.append(rw)
 
         hidden = self.out_norm(hidden)
+
+        # Native Adaptive Internal Thought Chain
+        think_mode_logits = self.think_mode_head(hidden)  # (B, T, 2)
+        thought_chain_logits = self.thought_chain_head(hidden).view(
+            bsz, seq_len, self.cfg.thought_chain_len, self.cfg.num_plan_tokens
+        )
+        # Soft-embed predicted plan tokens and gate by P(mode == think)
+        thought_probs = F.softmax(thought_chain_logits, dim=-1)  # (B, T, L_chain, P)
+        thought_vec = torch.matmul(thought_probs, self.thought_embed.weight).mean(dim=2)  # (B, T, D)
+        think_gate = F.softmax(think_mode_logits, dim=-1)[..., 1:2]  # (B, T, 1)
+        hidden_act = hidden + think_gate * self.thought_proj(thought_vec)
+
         return {
-            "movement_logits": self.movement_head(hidden),
-            "dyaw_logits": self.dyaw_head(hidden),
-            "dpitch_logits": self.dpitch_head(hidden),
-            "attack_logits": self.attack_head(hidden),
-            "use_logits": self.use_head(hidden),
-            "hotbar_logits": self.hotbar_head(hidden),
+            "movement_logits": self.movement_head(hidden_act),
+            "dyaw_logits": self.dyaw_head(hidden_act),
+            "dpitch_logits": self.dpitch_head(hidden_act),
+            "attack_logits": self.attack_head(hidden_act),
+            "use_logits": self.use_head(hidden_act),
+            "hotbar_logits": self.hotbar_head(hidden_act),
             "value": self.value_head(hidden).squeeze(-1),
             "routing_weights": torch.stack(routing_weights_list, dim=1),  # (B, L_moe, T, E)
+            "think_mode_logits": think_mode_logits,
+            "thought_chain_logits": thought_chain_logits,
+            "ore_target_y_pred": self.ore_target_y_head(hidden).squeeze(-1),
+            "ore_dir_logits": self.ore_dir_head(hidden),
+            "tool_tier_logits": self.tool_tier_head(hidden),
+            "prereq_item_logits": self.prereq_item_head(hidden),
         }
 
 

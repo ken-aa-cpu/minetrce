@@ -1,0 +1,28 @@
+{
+  "device": "cuda",
+  "bf16": true,
+  "elapsed_s": 431.39,
+  "total_steps": 5653,
+  "knowledge_samples": 5940,
+  "param_info": {
+    "total_params": 24224534,
+    "trainable_params": 24224534,
+    "expert_params": 9452544,
+    "backbone_params": 14771990
+  },
+  "best_val_loss": 1.605,
+  "knowledge_eval": {
+    "think_mode_acc": 1.0,
+    "thought_chain_acc": 0.9963,
+    "ore_dir_acc": 0.9733,
+    "tool_tier_acc": 0.9584,
+    "prereq_item_acc": 1.0,
+    "ore_y_mae_blocks": 4.31
+  },
+  "version_ore_probes": {
+    "1.21.1_coal_ore_y": 97.3,
+    "1.21.1_diamond_ore_y": -57.0,
+    "1.16.5_coal_ore_y": 83.0,
+    "1.16.5_diamond_ore_y": 9.4
+  }
+}

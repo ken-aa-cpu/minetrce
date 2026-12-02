@@ -6,6 +6,7 @@
 ### Hugging Face Hub（正規化發布）
 
 - **Brain LoRA（高階知識＋思考鏈總指揮官）**：[kenaa/minetrce-brain-4b-lora](https://huggingface.co/kenaa/minetrce-brain-4b-lora)
+- **Model（新手模型 v4 — 零 LLM 原生跨版本知識＋內部自適應思考鏈）**：[kenaa/minetrce-novice-v4](https://huggingface.co/kenaa/minetrce-novice-v4)
 - **Model（老手模型 v1 — 漸進擴充 `mechanics_farm`、凍結 `building`）**：[kenaa/minetrce-veteran-v1](https://huggingface.co/kenaa/minetrce-veteran-v1)
 - **Model（新手模型 v3 — Anti-Xray 表面遮罩＋8 區塊雷達）**：[kenaa/minetrce-novice-v3](https://huggingface.co/kenaa/minetrce-novice-v3)
 - **Model（新手模型 v2）**：[kenaa/minetrce-novice-v2](https://huggingface.co/kenaa/minetrce-novice-v2)
@@ -65,4 +66,10 @@
   - 產出 **1,497 筆**零幻覺跨版本知識＋自適應思考鏈資料集 [`mc_knowledge_cot_sft.jsonl`](data/processed/mc_knowledge_cot_sft.jsonl)（含礦層多視角問答、完整合成鏈、生怪塔／紅石／鑽石裝規劃，以及「牆後怪物忽略 vs 無遮擋即時反射」情境）
   - 於 **Colab Pro L4** 以 Unsloth QLoRA 微調 `Qwen3.5-4B` 共 3 Epochs（282 steps，`train_loss = 0.2445`），產出 [`minetrce-brain-4b-lora`](https://huggingface.co/kenaa/minetrce-brain-4b-lora)
   - 實作 [`runtime/dual_brain_agent.py`](runtime/dual_brain_agent.py)（含防刷屏冷卻的 `BackgroundAlertThrottler` 與視線遮擋偵測，將 System 1 / System 2 切換主導權完整交給模型）
+- [x] **Milestone 4.6 — 原生零 LLM 知識與內部自適應思考鏈內化（`minetrce-novice-v4`）**
+  - 於 [`spec/observation_action_spec.py`](spec/observation_action_spec.py) 與 [`models/mc_moe_policy.py`](models/mc_moe_policy.py) 新增 24 個符號思考 Token（`PlanToken`）、自適應直覺/思考模式門控（`think_mode_head` + `thought_chain_head`），以及原生地質礦層／工具階級／合成前置知識頭（`24.22M` 參數，不依賴任何外部 LLM）
+  - 透過 [`data/build_native_knowledge_tensors.py`](data/build_native_knowledge_tensors.py) 生成 **5,940 筆**張量化遊戲知識（`native_mc_knowledge.npz`），並以分層學習率聯合微調 [`train/train_native_knowledge_policy.py`](train/train_native_knowledge_policy.py)（RTX 4050 BF16 耗時 `431.39s`）：
+    - 自適應反射/思考判斷準確率 **`100%`**、4 步思考鏈準確率 **`99.63%`**、礦物挖掘方向 **`97.33%`**（Y 軸誤差 `4.31` 格）、工具階級 **`95.84%`**、前置合成 **`100%`**
+    - 零 LLM 跨版本礦層探針：`1.21.1` 鑽石 Y=`-57.0` vs `1.16.5` 鑽石 Y=`+9.4`（煤炭 `97.3` vs `83.0`）
+  - 無頭 `1.21.1` 實機基準（RTX 4050）：推論延遲 **`17.74 ms`**（~56 Hz），`mine_ore` **`1.67` 顆**、`combat` 擊殺/存活率 **`66.7%`**、`build_tofu_house` **`4.0` 塊**
 - [ ] **Milestone 5 — 大師版（Master：紅石電路＋終界龍）與真機 Minecraft 1.21.1 聊天陪玩整合**

@@ -82,6 +82,41 @@ class DimensionId(IntEnum):
     END = 2
 
 
+class PlanToken(IntEnum):
+    """Native symbolic internal Thought Chain tokens inside MCSkillMoEPolicy (no LLM required)."""
+
+    NO_THINK = 0
+    CHECK_VERSION_ORE_Y = 1
+    GO_HIGHER_Y = 2
+    GO_LOWER_Y = 3
+    STAY_Y_STRIP_MINE = 4
+    NEED_WOOD_TOOLS = 5
+    NEED_STONE_TOOLS = 6
+    NEED_IRON_TOOLS = 7
+    NEED_DIAMOND_GEAR = 8
+    CRAFT_WORKBENCH = 9
+    SMELT_ORE = 10
+    EQUIP_AXE = 11
+    EQUIP_PICKAXE = 12
+    EQUIP_SWORD = 13
+    EQUIP_BLOCKS = 14
+    IGNORE_WALLED_MOB = 15
+    ENGAGE_HOSTILE = 16
+    AVOID_LAVA_HAZARD = 17
+    BUILD_SHELTER_WALL = 18
+    BUILD_WATER_CHANNEL = 19
+    PLACE_REDSTONE_CIRCUIT = 20
+    EAT_FOOD = 21
+    NAVIGATE_RADAR_TARGET = 22
+    GOAL_COMPLETE = 23
+
+
+NUM_PLAN_TOKENS: int = 24
+THOUGHT_CHAIN_LEN: int = 4
+NUM_TOOL_TIERS: int = 5  # 0=any/hand, 1=wood, 2=stone, 3=iron, 4=diamond
+NUM_ORE_DIRS: int = 3  # 0=go_lower, 1=stay, 2=go_higher
+
+
 @dataclass
 class GoalPacket:
     """Structured command from LLM Commander to Native MC Policy."""

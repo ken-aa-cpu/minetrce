@@ -108,6 +108,22 @@ def stage_model_release(
     total_steps = train_metrics.get("total_steps", 0)
     bench_section = _format_benchmark_table(eval_metrics)
 
+    knowledge_section = ""
+    if "knowledge_eval" in train_metrics:
+        ke = train_metrics["knowledge_eval"]
+        vp = train_metrics.get("version_ore_probes", {})
+        knowledge_section = f"""## Native Zero-LLM Minecraft Knowledge & Adaptive Thought Chain
+
+- **Knowledge Samples:** {train_metrics.get("knowledge_samples", "N/A"):,} native tensor probes (`ore_y`, `tech_tree`, `block_tier`, `adaptive_cot`)
+- **Adaptive Reflex/Think Mode Accuracy:** `{ke.get("think_mode_acc", "N/A")}`
+- **4-Step Symbolic Thought Chain (`PlanToken`) Accuracy:** `{ke.get("thought_chain_acc", "N/A")}`
+- **Cross-Version Ore Direction Accuracy:** `{ke.get("ore_dir_acc", "N/A")}` (`ore_y_mae_blocks`: `{ke.get("ore_y_mae_blocks", "N/A")}`)
+- **Tool Tier / Tech-Tree Prerequisite Accuracy:** `{ke.get("tool_tier_acc", "N/A")}` / `{ke.get("prereq_item_acc", "N/A")}`
+- **Zero-LLM Version Ore Probes (Diamond / Coal Y):**
+  - `1.21.1`: Diamond `{vp.get("1.21.1_diamond_ore_y", "N/A")}`, Coal `{vp.get("1.21.1_coal_ore_y", "N/A")}`
+  - `1.16.5`: Diamond `{vp.get("1.16.5_diamond_ore_y", "N/A")}`, Coal `{vp.get("1.16.5_coal_ore_y", "N/A")}`
+"""
+
     model_card = f"""---
 license: mit
 library_name: pytorch
@@ -126,18 +142,19 @@ tags:
 
 ## Architecture (`MCSkillMoEPolicy`)
 
-- **Total parameters:** {total_params:,} (~22.65M)
+- **Total parameters:** {total_params:,} (~{total_params / 1e6:.2f}M)
 - **Active stage:** `{ckpt.get("stage", "novice")}` (active experts: `activity_survival`, `building`; frozen/inactive future slots: `mechanics_farm`, `redstone`)
 - **Inputs:** `15x15x15` block IDs (`Voxel3DEncoder`), up to 32 nearby entities (`EntitySetEncoder`), 14-dim self-state + hotbar + `GoalPacket` (`StateGoalEncoder`), 16-tick causal history (`TemporalBackbone` + 2 `SkillMoEBlock` layers)
 - **Outputs:** 7 movement flags, discretized `dyaw` (11 bins) & `dpitch` (11 bins), `attack_mine`, `use_place`, `hotbar_slot`, and value head.
 
-## Training Summary (From Scratch on Colab Pro A100)
+## Training Summary
 
 - **Dataset:** `kenaa/minetrce-datasets` (`novice_{version}`, {total_steps:,} survival ticks across 5 novice tasks)
 - **Training time:** {train_metrics.get("elapsed_s", "N/A")}s (`bf16`)
 - **Best validation loss:** `{best_val}`
 - **Validation yaw bin accuracy:** `{yaw_acc}`
 
+{knowledge_section}
 {bench_section}
 """
     (stage_dir / "README.md").write_text(model_card, encoding="utf-8")
