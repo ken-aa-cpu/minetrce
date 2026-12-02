@@ -55,6 +55,16 @@
     - **Era 5 (`technical_mechanics`, 8×256 步, 221.7s)**：全專家協同技術機制探索，報酬達 `+11.78 ~ +49.48`（avg `+29.67`），最遠探索 `395.9m`、最高 `10` 種物品、`idle_ratio` 降至 `0.004`。
 - [x] **Era 2～5 漸進開放驗收（`minetrce-foundation-v1-rl5.pt`）**（[HF: kenaa/minetrce-foundation-v1](https://huggingface.co/kenaa/minetrce-foundation-v1)）
   - 本機 RTX 4050 [`eval_master.py`](env/eval_master.py)（3 trials/task）實測：平均推論延遲 `32.89 ms`（~30.4 Hz）、**生怪塔水渠 `5.0/5` 滿分（`mechanics_farm=0.878`）**、**雙層房屋牆 `11.0/11` 滿分（`building=0.820`）**、**紅石活塞門 `3.33`（max `6`，`redstone=0.385`）**、**紅石電路 `2.33`（max `6`，`redstone=0.361`）**、終界戰鬥存活率 `100%`（`activity_survival=0.859`）。
+- [x] **Phase 5C：老手結果導向強化學習（Veteran Outcome-Based RL，`minetrce-foundation-v1-outcome1.pt`）**（[`spec/outcome_verifiers.py`](spec/outcome_verifiers.py) / [`train/ppo_outcome.py`](train/ppo_outcome.py) / [HF: kenaa/minetrce-foundation-v1](https://huggingface.co/kenaa/minetrce-foundation-v1)）
+  - 定義無固定座標物理結果驗證器軌道（`OUTCOME_TRACKS`）：
+    - `mechanics_farm`: `cobble_gen` → `sugarcane_farm` → `mob_farm_loot` → `iron_golem_farm`
+    - `redstone`: `redstone_power_door` → `hopper_sorter` → `auto_smelter`
+  - 凍結原版知識頭與感知編碼器，解凍 `experts.1..3`、`router` 與動作/價值頭（`18.93M` 可訓練參數），於無頭 1.21.1 以 `200 TPS` 完成 4 項核心任務（每任務 8×200 步，總耗時 `567.4s`）：
+    - `cobble_gen`（`mechanics_farm`）：avg `+36.92`、max `+113.90`、結果觸發 `26` 次（avg `3.25`）
+    - `sugarcane_farm`（`mechanics_farm`）：avg `+8.38`、max `+13.07`、結果觸發 `1` 次
+    - `redstone_power_door`（`redstone`）：avg `+21.91`、max `+27.80`、結果觸發 `7` 次（7/8 回合達成活塞伸出或紅石燈供電）
+    - `hopper_sorter`（`redstone`）：avg `+14.97`、max `+26.67`、結果觸發 `5` 次（5/8 回合達成比較器鄰接漏斗）
+  - 本機 RTX 4050 [`eval_master.py`](env/eval_master.py)（3 trials/task）實測：平均推論延遲 `25.0 ms`（~40.0 Hz）、`redstone_circuit` **`18.0`（max `20`）**、`redstone_piston_gate` **`17.33`（max `30`）**、`end_crystal_combat` 存活率 **`100%`**（`avg_attack_ticks=85.3`，`activity_survival=0.870`）、`mob_farm_retention`（`mechanics_farm=0.935`）、`house_wall_retention` `1.0`。
 
 ---
 
